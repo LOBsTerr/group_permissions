@@ -83,3 +83,32 @@ function group_permissions_post_update_convert_to_revisionable(&$sandbox = NULL)
 
   $entity_definition_update_manager->updateFieldableEntityType($group_permission_type, $field_definitions, $sandbox);
 }
+
+/**
+ * Add the status field.
+ */
+function group_permissions_post_update_add_status_field(&$sandbox = NULL) {
+  $entity_definition_update_manager = \Drupal::entityDefinitionUpdateManager();
+
+  $entity_type_id = 'group_permission';
+
+  $group_permission_type = $entity_definition_update_manager->getEntityType($entity_type_id);
+
+  // Add the 'published' entity key to the taxonomy_term entity type.
+  $keys = $group_permission_type->getKeys();
+  $keys['published'] = 'status';
+  $group_permission_type->set('entity_keys', $keys);
+
+  $entity_definition_update_manager->updateEntityType($group_permission_type);
+
+  // Add the status field.
+  $status = BaseFieldDefinition::create('boolean')
+    ->setLabel(t('Publishing status'))
+    ->setDescription(t('A boolean indicating the published state.'))
+    ->setRevisionable(TRUE)
+    ->setTranslatable(TRUE)
+    ->setDefaultValue(TRUE)
+    ->setInitialValue(TRUE);
+
+  $entity_definition_update_manager->installFieldStorageDefinition($group_permission_type->getKey('published'), $entity_type_id, $entity_type_id, $status);
+}

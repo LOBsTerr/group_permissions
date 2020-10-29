@@ -2,7 +2,6 @@
 
 namespace Drupal\group_permissions\Entity;
 
-use Drupal\Core\Entity\RevisionableContentEntityBase;
 use Drupal\Core\Entity\EditorialContentEntityBase;
 use Drupal\Core\Entity\EntityTypeInterface;
 use Drupal\Core\Field\BaseFieldDefinition;
@@ -30,6 +29,7 @@ use Drupal\group\Entity\GroupInterface;
  *     "uuid" = "uuid",
  *     "gid" = "gid",
  *     "permissions" = "permissions",
+ *     "published" = "status",
  *   },
  *   revision_metadata_keys = {
  *     "revision_user" = "revision_user",
@@ -38,7 +38,7 @@ use Drupal\group\Entity\GroupInterface;
  *   },
  * )
  */
-class GroupPermission extends RevisionableContentEntityBase implements GroupPermissionInterface {
+class GroupPermission extends EditorialContentEntityBase implements GroupPermissionInterface {
 
   /**
    * Whether entity validation is required before saving the entity.
@@ -98,6 +98,8 @@ class GroupPermission extends RevisionableContentEntityBase implements GroupPerm
       ->setTranslatable(FALSE)
       ->setDescription(t('Group permissions.'))
       ->setRequired(TRUE);
+
+    $fields += self::publishedBaseFieldDefinitions($entity_type);
 
     return $fields;
   }
