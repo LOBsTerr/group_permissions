@@ -2,7 +2,8 @@
 
 namespace Drupal\group_permissions\Entity;
 
-use Drupal\Core\Entity\ContentEntityBase;
+use Drupal\Core\Entity\RevisionableContentEntityBase;
+use Drupal\Core\Entity\EditorialContentEntityBase;
 use Drupal\Core\Entity\EntityTypeInterface;
 use Drupal\Core\Field\BaseFieldDefinition;
 use Drupal\group\Entity\GroupInterface;
@@ -20,16 +21,24 @@ use Drupal\group\Entity\GroupInterface;
  *     "access" = "Drupal\group_permissions\GroupPermissionAccessControlHandler",
  *   },
  *   base_table = "group_permission",
+ *   revision_table = "group_permission_revision",
  *   admin_permission = "administer group permission entities",
+ *   translatable = FALSE,
  *   entity_keys = {
  *     "id" = "id",
+ *     "revision" = "revision_id",
  *     "uuid" = "uuid",
  *     "gid" = "gid",
  *     "permissions" = "permissions",
  *   },
+ *   revision_metadata_keys = {
+ *     "revision_user" = "revision_user",
+ *     "revision_created" = "revision_created",
+ *     "revision_log_message" = "revision_log_message"
+ *   },
  * )
  */
-class GroupPermission extends ContentEntityBase implements GroupPermissionInterface {
+class GroupPermission extends RevisionableContentEntityBase implements GroupPermissionInterface {
 
   /**
    * Whether entity validation is required before saving the entity.
@@ -79,11 +88,13 @@ class GroupPermission extends ContentEntityBase implements GroupPermissionInterf
       ->setSetting('target_type', 'group')
       ->setReadOnly(TRUE)
       ->setRequired(TRUE)
+      ->setTranslatable(FALSE)
+      ->setRevisionable(FALSE)
       ->addConstraint('UniqueReferenceField');
 
     $fields['permissions'] = BaseFieldDefinition::create('map')
       ->setLabel(t('Permissions'))
-      ->setRevisionable(FALSE)
+      ->setRevisionable(TRUE)
       ->setTranslatable(FALSE)
       ->setDescription(t('Group permissions.'))
       ->setRequired(TRUE);
