@@ -51,7 +51,7 @@ function group_permissions_node_access_records(NodeInterface $node) {
 /**
  * Implements hook_node_access_records_alter().
  */
-function group_permissions_node_access_records_alter(&$grants, Drupal\node\NodeInterface $node) {
+function group_permissions_node_access_records_alter(&$grants, NodeInterface $node) {
   // We drop all records set by gnode.
   foreach ($grants as $key => $grant) {
     if (strpos($grant['realm'], 'gnode') !== FALSE) {
