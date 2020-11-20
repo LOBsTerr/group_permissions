@@ -6,6 +6,7 @@ use Drupal\Core\Entity\EditorialContentEntityBase;
 use Drupal\Core\Entity\EntityTypeInterface;
 use Drupal\Core\Field\BaseFieldDefinition;
 use Drupal\group\Entity\GroupInterface;
+use Drupal\user\EntityOwnerTrait;
 
 /**
  * Defines the Group permission entity.
@@ -28,6 +29,7 @@ use Drupal\group\Entity\GroupInterface;
  *     "revision" = "revision_id",
  *     "uuid" = "uuid",
  *     "gid" = "gid",
+ *     "owner" = "uid",
  *     "permissions" = "permissions",
  *     "published" = "status",
  *   },
@@ -39,6 +41,8 @@ use Drupal\group\Entity\GroupInterface;
  * )
  */
 class GroupPermission extends EditorialContentEntityBase implements GroupPermissionInterface {
+
+  use EntityOwnerTrait;
 
   /**
    * Whether entity validation is required before saving the entity.
@@ -79,6 +83,13 @@ class GroupPermission extends EditorialContentEntityBase implements GroupPermiss
   /**
    * {@inheritdoc}
    */
+  public function getCreatedTime() {
+    return $this->get('created')->value;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
   public static function baseFieldDefinitions(EntityTypeInterface $entity_type) {
     $fields = parent::baseFieldDefinitions($entity_type);
 
@@ -99,7 +110,25 @@ class GroupPermission extends EditorialContentEntityBase implements GroupPermiss
       ->setDescription(t('Group permissions.'))
       ->setRequired(TRUE);
 
+    $fields['created'] = BaseFieldDefinition::create('created')
+      ->setLabel(t('Created on'))
+      ->setDescription(t('The time that the group permissions were created.'))
+      ->setTranslatable(FALSE)
+      ->setRevisionable(FALSE);
+
+    $fields['changed'] = BaseFieldDefinition::create('changed')
+      ->setLabel(t('Changed on'))
+      ->setDescription(t('The time that the group permissions were last edited.'))
+      ->setTranslatable(FALSE)
+      ->setRevisionable(FALSE);
+
     $fields += self::publishedBaseFieldDefinitions($entity_type);
+    $fields['status']->setTranslatable(FALSE);
+
+    $fields += static::ownerBaseFieldDefinitions($entity_type);
+    $fields['uid']
+      ->setLabel(t('Creator'))
+      ->setDescription(t('The username of the group permissions creator.'));
 
     return $fields;
   }
