@@ -112,3 +112,48 @@ function group_permissions_post_update_add_status_field(&$sandbox = NULL) {
 
   $entity_definition_update_manager->installFieldStorageDefinition($group_permission_type->getKey('published'), $entity_type_id, $entity_type_id, $status);
 }
+
+/**
+ * Add created, changed, owner fields.
+ */
+function group_permissions_post_update_add_content_fields(&$sandbox = NULL) {
+  $entity_definition_update_manager = \Drupal::entityDefinitionUpdateManager();
+
+  $entity_type_id = 'group_permission';
+
+  $group_permission_type = $entity_definition_update_manager->getEntityType($entity_type_id);
+
+  // Add the 'published' entity key to the taxonomy_term entity type.
+  $keys = $group_permission_type->getKeys();
+  $keys['owner'] = 'uid';
+  $group_permission_type->set('entity_keys', $keys);
+
+  $entity_definition_update_manager->updateEntityType($group_permission_type);
+
+  $created = BaseFieldDefinition::create('created')
+    ->setLabel(new TranslatableMarkup('Created on'))
+    ->setDescription(new TranslatableMarkup('The time that the group permissions were created.'))
+    ->setTranslatable(FALSE)
+    ->setRevisionable(FALSE);
+
+  $entity_definition_update_manager->installFieldStorageDefinition('created', $entity_type_id, $entity_type_id, $created);
+
+  $changed = BaseFieldDefinition::create('changed')
+    ->setLabel(new TranslatableMarkup('Changed on'))
+    ->setDescription(new TranslatableMarkup('The time that the group permissions were last edited.'))
+    ->setTranslatable(FALSE)
+    ->setRevisionable(FALSE);
+
+  $entity_definition_update_manager->installFieldStorageDefinition('changed', $entity_type_id, $entity_type_id, $changed);
+
+  $owner = BaseFieldDefinition::create('entity_reference')
+    ->setLabel(new TranslatableMarkup('Creator'))
+    ->setSetting('target_type', 'user')
+    ->setSetting('handler', 'default')
+    ->setTranslatable(FALSE)
+    ->setDefaultValueCallback('Drupal\group_permissions\Entity\GroupPermission\GroupPermission::getDefaultEntityOwner')
+    ->setDescription(new TranslatableMarkup('The username of the group permissions creator.'));
+
+  $entity_definition_update_manager->installFieldStorageDefinition($group_permission_type->getKey('owner'), $entity_type_id, $entity_type_id, $owner);
+
+}

@@ -4,13 +4,14 @@ namespace Drupal\group_permissions\Entity;
 
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\group\Entity\GroupInterface;
+use Drupal\user\EntityOwnerInterface;
 
 /**
  * Provides an interface for defining Group permission entities.
  *
  * @ingroup group_permissions
  */
-interface GroupPermissionInterface extends ContentEntityInterface {
+interface GroupPermissionInterface extends ContentEntityInterface, EntityOwnerInterface {
 
   /**
    * Gets the Group.
