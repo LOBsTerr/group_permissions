@@ -11,7 +11,7 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 /**
  * Enable revisions.
  */
-function group_permissions_post_update_convert_to_revisionable(&$sandbox = NULL) {
+function group_permissions_update_8001(&$sandbox) {
   $entity_definition_update_manager = \Drupal::entityDefinitionUpdateManager();
   $last_installed_schema_repository = \Drupal::service('entity.last_installed_schema.repository');
 
@@ -85,9 +85,9 @@ function group_permissions_post_update_convert_to_revisionable(&$sandbox = NULL)
 }
 
 /**
- * Add the status field.
+ * Add the status, created, changed, owner fields.
  */
-function group_permissions_post_update_add_status_field(&$sandbox = NULL) {
+function group_permissions_update_8002(&$sandbox) {
   $entity_definition_update_manager = \Drupal::entityDefinitionUpdateManager();
 
   $entity_type_id = 'group_permission';
@@ -97,6 +97,7 @@ function group_permissions_post_update_add_status_field(&$sandbox = NULL) {
   // Add the 'published' entity key to the taxonomy_term entity type.
   $keys = $group_permission_type->getKeys();
   $keys['published'] = 'status';
+  $keys['owner'] = 'uid';
   $group_permission_type->set('entity_keys', $keys);
 
   $entity_definition_update_manager->updateEntityType($group_permission_type);
@@ -111,6 +112,33 @@ function group_permissions_post_update_add_status_field(&$sandbox = NULL) {
     ->setInitialValue(TRUE);
 
   $entity_definition_update_manager->installFieldStorageDefinition($group_permission_type->getKey('published'), $entity_type_id, $entity_type_id, $status);
+
+  $created = BaseFieldDefinition::create('created')
+    ->setLabel(new TranslatableMarkup('Created on'))
+    ->setDescription(new TranslatableMarkup('The time that the group permissions were created.'))
+    ->setTranslatable(FALSE)
+    ->setRevisionable(FALSE);
+
+  $entity_definition_update_manager->installFieldStorageDefinition('created', $entity_type_id, $entity_type_id, $created);
+
+  $changed = BaseFieldDefinition::create('changed')
+    ->setLabel(new TranslatableMarkup('Changed on'))
+    ->setDescription(new TranslatableMarkup('The time that the group permissions were last edited.'))
+    ->setTranslatable(FALSE)
+    ->setRevisionable(FALSE);
+
+  $entity_definition_update_manager->installFieldStorageDefinition('changed', $entity_type_id, $entity_type_id, $changed);
+
+  $owner = BaseFieldDefinition::create('entity_reference')
+    ->setLabel(new TranslatableMarkup('Creator'))
+    ->setSetting('target_type', 'user')
+    ->setSetting('handler', 'default')
+    ->setTranslatable(FALSE)
+    ->setInitialValue(1)
+    ->setDefaultValueCallback('Drupal\group_permissions\Entity\GroupPermission\GroupPermission::getDefaultEntityOwner')
+    ->setDescription(new TranslatableMarkup('The username of the group permissions creator.'));
+
+  $entity_definition_update_manager->installFieldStorageDefinition($group_permission_type->getKey('owner'), $entity_type_id, $entity_type_id, $owner);
 }
 
 /**
