@@ -67,10 +67,11 @@ class GroupPermissionCalculator extends GroupPermissionCalculatorBase {
     foreach ($this->membershipLoader->loadByUser($account) as $group_membership) {
       $group = $group_membership->getGroup();
       $custom_permissions = $this->groupPermissionsManager->getCustomPermissions($group);
+
       if (!empty($custom_permissions)) {
         $calculated_permissions->addCacheableDependency($this->groupPermissionsManager->getGroupPermission($group));
         foreach ($group_membership->getRoles() as $group_role) {
-          if (isset($custom_permissions[$group_role->id()])) {
+          if (!empty($custom_permissions[$group_role->id()])) {
             $item = new CalculatedGroupPermissionsItem(
               CalculatedGroupPermissionsItemInterface::SCOPE_GROUP,
               $group_membership->getGroup()->id(),
@@ -106,10 +107,10 @@ class GroupPermissionCalculator extends GroupPermissionCalculatorBase {
 
         $group_role = $group->getGroupType()->getAnonymousRole();
 
-        if (isset($custom_permissions[$group_role->id()])) {
+        if (!empty($custom_permissions[$group_role->id()])) {
           $item = new CalculatedGroupPermissionsItem(
-            CalculatedGroupPermissionsItemInterface::SCOPE_GROUP,
-            $group->id(),
+            CalculatedGroupPermissionsItemInterface::SCOPE_GROUP_TYPE,
+            $group->getGroupType()->id(),
             $custom_permissions[$group_role->id()]
           );
 
@@ -141,6 +142,7 @@ class GroupPermissionCalculator extends GroupPermissionCalculatorBase {
 
       if (!empty($group_permission)) {
         $group = $group_permission->getGroup();
+        $group_type_id = $group->getGroupType()->id();
         $calculated_permissions->addCacheableDependency($group_permission);
 
         // Get all outsider roles.
@@ -150,10 +152,10 @@ class GroupPermissionCalculator extends GroupPermissionCalculatorBase {
         $custom_permissions = $group_permission->getPermissions();
 
         foreach ($roles as $group_role) {
-          if (isset($custom_permissions[$group_role->id()])) {
+          if (!empty($custom_permissions[$group_role->id()])) {
             $item = new CalculatedGroupPermissionsItem(
-              CalculatedGroupPermissionsItemInterface::SCOPE_GROUP,
-              $group->id(),
+              CalculatedGroupPermissionsItemInterface::SCOPE_GROUP_TYPE,
+              $group_type_id,
               $custom_permissions[$group_role->id()]
             );
 

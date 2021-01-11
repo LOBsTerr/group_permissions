@@ -73,16 +73,6 @@ class GroupPermissionsManager {
   }
 
   /**
-   * Set group permission.
-   *
-   * @param \Drupal\group_permissions\Entity\GroupPermission $group_permission
-   *   Group permission.
-   */
-  public function setCustomPermission(GroupPermission $group_permission) {
-    $this->customPermissions[$group_permission->getGroup()->id()] = $group_permission->getPermissions();
-  }
-
-  /**
    * Helper function to get custom group permissions.
    *
    * @param \Drupal\group\Entity\GroupInterface $group
@@ -139,113 +129,6 @@ class GroupPermissionsManager {
   }
 
   /**
-   * Checks custom for collection.
-   *
-   * @param string $permission
-   *   Permission.
-   * @param \Drupal\group\Entity\GroupInterface $group
-   *   Group.
-   * @param \Drupal\Core\Session\AccountInterface $account
-   *   Current user.
-   *
-   * @return bool
-   *   Result of the check.
-   *
-   * @throws \Drupal\Component\Plugin\Exception\InvalidPluginDefinitionException
-   * @throws \Drupal\Component\Plugin\Exception\PluginNotFoundException
-   */
-  public function hasPermission(string $permission, GroupInterface $group, AccountInterface $account = NULL) {
-    if (!empty($account) && $account->hasPermission('bypass group access')) {
-      return TRUE;
-    }
-
-    if ($account->isAnonymous()) {
-      return $this->checkAnonymousRole($permission, $group);
-    }
-    elseif ($group->getMember($account)) {
-      return $this->checkGroupRoles($permission, $group, $account);
-    }
-    else {
-      return $this->checkOutsiderRoles($permission, $group, $account);
-    }
-  }
-
-  /**
-   * Checks anonymous role.
-   *
-   * @param string $permission
-   *   Permission.
-   * @param \Drupal\group\Entity\GroupInterface $group
-   *   Group.
-   *
-   * @return bool
-   *   Result of check.
-   *
-   * @throws \Drupal\Core\TypedData\Exception\MissingDataException
-   */
-  public function checkAnonymousRole(string $permission, GroupInterface $group) {
-    $result = FALSE;
-    $custom_permissions = $this->getCustomPermissions($group);
-    if (!empty($custom_permissions)) {
-      $role_id = $group->getGroupType()->getAnonymousRoleId();
-      if (!empty($custom_permissions[$role_id]) && in_array($permission, $custom_permissions[$role_id])) {
-        return TRUE;
-      }
-    }
-
-    return $result;
-  }
-
-  /**
-   * Checks outsider roles.
-   *
-   * @param string $permission
-   *   Permission.
-   * @param \Drupal\group\Entity\GroupInterface $group
-   *   Group.
-   * @param \Drupal\Core\Session\AccountInterface $account
-   *   Current user.
-   *
-   * @return bool
-   *   Result of check.
-   *
-   * @throws \Drupal\Component\Plugin\Exception\InvalidPluginDefinitionException
-   * @throws \Drupal\Component\Plugin\Exception\PluginNotFoundException
-   */
-  public function checkOutsiderRoles(string $permission, GroupInterface $group, AccountInterface $account) {
-    $custom_permissions = $this->getCustomPermissions($group);
-    if (!empty($custom_permissions)) {
-      $outsider_roles = $this->getOutsiderRoles($group, $account);
-      return $this->checkRoles($permission, $custom_permissions, $outsider_roles);
-    }
-
-    return FALSE;
-  }
-
-  /**
-   * Checks roles for permissions.
-   *
-   * @param string $permission
-   *   Permission.
-   * @param array $custom_permissions
-   *   Custom permissions.
-   * @param array $roles
-   *   Roles list.
-   *
-   * @return bool
-   *   Role has the permission or not.
-   */
-  protected function checkRoles(string $permission, array $custom_permissions = [], array $roles = []) {
-    foreach ($roles as $role_name => $role) {
-      if (!empty($custom_permissions[$role_name]) && in_array($permission, $custom_permissions[$role_name])) {
-        return TRUE;
-      }
-    }
-
-    return FALSE;
-  }
-
-  /**
    * Get outsider roles.
    *
    * @param \Drupal\group\Entity\GroupInterface $group
@@ -279,34 +162,6 @@ class GroupPermissionsManager {
   }
 
   /**
-   * Check normal user roles in the group.
-   *
-   * @param string $permission
-   *   Permission.
-   * @param \Drupal\group\Entity\GroupInterface $group
-   *   Group.
-   * @param \Drupal\Core\Session\AccountInterface $account
-   *   User.
-   *
-   * @return bool
-   *   Permission check.
-   *
-   * @throws \Drupal\Core\TypedData\Exception\MissingDataException
-   */
-  public function checkGroupRoles(string $permission, GroupInterface $group, AccountInterface $account) {
-    $result = FALSE;
-    $custom_permissions = $this->getCustomPermissions($group);
-    if (!empty($custom_permissions)) {
-      $member = $group->getMember($account);
-      if (!empty($member)) {
-        return $this->checkRoles($permission, $custom_permissions, $member->getRoles());
-      }
-    }
-
-    return $result;
-  }
-
-  /**
    * Get all group permissions objects.
    *
    * @return \Drupal\group_permissions\Entity\GroupPermissionInterface[]
@@ -317,48 +172,6 @@ class GroupPermissionsManager {
    */
   public function getAll() {
     return $this->entityTypeManager->getStorage('group_permission')->loadMultiple();
-  }
-
-  /**
-   * Get all member roles of given group.
-   *
-   * @param \Drupal\group\Entity\GroupInterface $group
-   *   The Group.
-   *
-   * @return \Drupal\group\Entity\GroupRoleInterface[]
-   *   An array of group roles.
-   */
-  public function getMemberRolesByGroup(GroupInterface $group) {
-    $group_type_id = $group->getGroupType()->id();
-    $properties = [
-      'group_type' => $group_type_id,
-      'permissions_ui' => TRUE,
-    ];
-
-    $roles = $this->entityTypeManager
-      ->getStorage('group_role')
-      ->loadByProperties($properties);
-
-    uasort($roles, '\Drupal\group\Entity\GroupRole::sort');
-    return $roles;
-  }
-
-  /**
-   * Checks if given permissions is in place for given role in given group.
-   *
-   * @param string $permission
-   *   Permission.
-   * @param \Drupal\group\Entity\GroupInterface $group
-   *   The Group.
-   * @param string $role_id
-   *   The group role ID.
-   *
-   * @return bool
-   *   TRUE if custom permission is in place.
-   */
-  public function checkGroupRole(string $permission, GroupInterface $group, string $role_id) {
-    $custom_permissions = $this->getCustomPermissions($group);
-    return !empty($custom_permissions[$role_id]) && in_array($permission, $custom_permissions[$role_id]);
   }
 
 }
