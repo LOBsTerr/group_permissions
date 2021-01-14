@@ -71,16 +71,14 @@ class GroupPermissionCalculator extends GroupPermissionCalculatorBase {
       if (!empty($custom_permissions)) {
         $calculated_permissions->addCacheableDependency($this->groupPermissionsManager->getGroupPermission($group));
         foreach ($group_membership->getRoles() as $group_role) {
-          if (!empty($custom_permissions[$group_role->id()])) {
-            $item = new CalculatedGroupPermissionsItem(
-              CalculatedGroupPermissionsItemInterface::SCOPE_GROUP,
-              $group_membership->getGroup()->id(),
-              $custom_permissions[$group_role->id()]
-            );
+          $item = new CalculatedGroupPermissionsItem(
+            CalculatedGroupPermissionsItemInterface::SCOPE_GROUP,
+            $group_membership->getGroup()->id(),
+            $custom_permissions[$group_role->id()] ?? []
+          );
 
-            $calculated_permissions->addItem($item);
-            $calculated_permissions->addCacheableDependency($group_role);
-          }
+          $calculated_permissions->addItem($item);
+          $calculated_permissions->addCacheableDependency($group_role);
         }
 
         $calculated_permissions->addCacheableDependency($group);
@@ -104,20 +102,17 @@ class GroupPermissionCalculator extends GroupPermissionCalculatorBase {
         $calculated_permissions->addCacheableDependency($group_permission);
 
         $custom_permissions = $group_permission->getPermissions();
-
         $group_role = $group->getGroupType()->getAnonymousRole();
 
-        if (!empty($custom_permissions[$group_role->id()])) {
-          $item = new CalculatedGroupPermissionsItem(
-            CalculatedGroupPermissionsItemInterface::SCOPE_GROUP_TYPE,
-            $group->getGroupType()->id(),
-            $custom_permissions[$group_role->id()]
-          );
+        $item = new CalculatedGroupPermissionsItem(
+          CalculatedGroupPermissionsItemInterface::SCOPE_GROUP_TYPE,
+          $group->getGroupType()->id(),
+          $custom_permissions[$group_role->id()] ?? []
+        );
 
-          $calculated_permissions->addItem($item);
-          $calculated_permissions->addCacheableDependency($group);
-          $calculated_permissions->addCacheableDependency($group_role);
-        }
+        $calculated_permissions->addItem($item);
+        $calculated_permissions->addCacheableDependency($group);
+        $calculated_permissions->addCacheableDependency($group_role);
       }
     }
 
@@ -152,17 +147,15 @@ class GroupPermissionCalculator extends GroupPermissionCalculatorBase {
         $custom_permissions = $group_permission->getPermissions();
 
         foreach ($roles as $group_role) {
-          if (!empty($custom_permissions[$group_role->id()])) {
-            $item = new CalculatedGroupPermissionsItem(
-              CalculatedGroupPermissionsItemInterface::SCOPE_GROUP_TYPE,
-              $group_type_id,
-              $custom_permissions[$group_role->id()]
-            );
+          $item = new CalculatedGroupPermissionsItem(
+            CalculatedGroupPermissionsItemInterface::SCOPE_GROUP_TYPE,
+            $group_type_id,
+            $custom_permissions[$group_role->id()] ?? [],
+          );
 
-            $calculated_permissions->addItem($item);
-            $calculated_permissions->addCacheableDependency($group);
-            $calculated_permissions->addCacheableDependency($group_role);
-          }
+          $calculated_permissions->addItem($item);
+          $calculated_permissions->addCacheableDependency($group);
+          $calculated_permissions->addCacheableDependency($group_role);
         }
       }
     }
