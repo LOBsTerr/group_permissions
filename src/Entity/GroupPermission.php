@@ -2,7 +2,9 @@
 
 namespace Drupal\group_permissions\Entity;
 
+use Drupal\Core\Cache\Cache;
 use Drupal\Core\Entity\EditorialContentEntityBase;
+use Drupal\Core\Entity\EntityStorageInterface;
 use Drupal\Core\Entity\EntityTypeInterface;
 use Drupal\Core\Field\BaseFieldDefinition;
 use Drupal\group\Entity\GroupInterface;
@@ -145,6 +147,15 @@ class GroupPermission extends EditorialContentEntityBase implements GroupPermiss
   public static function loadByGroup(GroupInterface $group) {
     $storage = \Drupal::entityTypeManager()->getStorage('group_permission');
     return $storage->loadByGroup($group);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function postSave(EntityStorageInterface $storage, $update = TRUE) {
+    parent::postSave($storage, $update);
+    // Invalidate cache explicitly.
+    Cache::invalidateTags(['group_permissions']);
   }
 
 }

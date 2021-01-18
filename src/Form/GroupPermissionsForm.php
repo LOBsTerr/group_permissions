@@ -2,7 +2,6 @@
 
 namespace Drupal\group_permissions\Form;
 
-use Drupal\Core\Cache\Cache;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\group\Access\GroupPermissionHandlerInterface;
@@ -89,6 +88,7 @@ class GroupPermissionsForm extends BasePermissionForm {
    * {@inheritdoc}
    */
   public function buildForm(array $form, FormStateInterface $form_state, Group $group = NULL) {
+
     $this->group = $group;
 
     $role_info = [];
@@ -331,9 +331,6 @@ class GroupPermissionsForm extends BasePermissionForm {
       $violations = $this->groupPermission->validate();
       if (count($violations) == 0) {
         $this->groupPermission->save();
-        // Invalidate cache explicitly.
-        Cache::invalidateTags(['group_permissions']);
-
         $this->messenger()->addMessage($this->t('The changes have been saved.'));
       }
       else {

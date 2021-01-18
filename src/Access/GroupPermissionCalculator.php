@@ -105,8 +105,8 @@ class GroupPermissionCalculator extends GroupPermissionCalculatorBase {
         $group_role = $group->getGroupType()->getAnonymousRole();
 
         $item = new CalculatedGroupPermissionsItem(
-          CalculatedGroupPermissionsItemInterface::SCOPE_GROUP_TYPE,
-          $group->getGroupType()->id(),
+          CalculatedGroupPermissionsItemInterface::SCOPE_GROUP,
+          $group->id(),
           $custom_permissions[$group_role->id()] ?? []
         );
 
@@ -134,10 +134,8 @@ class GroupPermissionCalculator extends GroupPermissionCalculatorBase {
     $group_permissions = $this->groupPermissionsManager->getAll();
 
     foreach ($group_permissions as $group_permission) {
-
       if (!empty($group_permission)) {
         $group = $group_permission->getGroup();
-        $group_type_id = $group->getGroupType()->id();
         $calculated_permissions->addCacheableDependency($group_permission);
 
         // Get all outsider roles.
@@ -148,8 +146,8 @@ class GroupPermissionCalculator extends GroupPermissionCalculatorBase {
 
         foreach ($roles as $group_role) {
           $item = new CalculatedGroupPermissionsItem(
-            CalculatedGroupPermissionsItemInterface::SCOPE_GROUP_TYPE,
-            $group_type_id,
+            CalculatedGroupPermissionsItemInterface::SCOPE_GROUP,
+            $group->id(),
             $custom_permissions[$group_role->id()] ?? [],
           );
 
