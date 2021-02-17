@@ -20,7 +20,11 @@ use Drupal\user\EntityOwnerTrait;
  *   label = @Translation("Group permission"),
  *   handlers = {
  *     "storage" = "Drupal\group_permissions\Entity\Storage\GroupPermissionStorage",
+ *     "storage_schema" = "Drupal\group_permissions\GroupPermissionStorageSchema",
  *     "access" = "Drupal\group_permissions\GroupPermissionAccessControlHandler",
+ *     "route_provider" = {
+ *       "html" = "Drupal\group_permissions\GroupPermissionHtmlRouteProvider",
+ *     },
  *   },
  *   base_table = "group_permission",
  *   revision_table = "group_permission_revision",
@@ -34,6 +38,14 @@ use Drupal\user\EntityOwnerTrait;
  *     "owner" = "uid",
  *     "permissions" = "permissions",
  *     "published" = "status",
+ *   },
+ *   links = {
+ *     "canonical" = "/group/{group}/permissions",
+ *     "delete-form" = "/group/{group}/permissions/delete",
+ *     "version-history" = "/group/{group}/permissions/revisions",
+ *     "revision" = "/group/{group}/permissions/revision/{group_permission_revision}",
+ *     "revision-revert" = "/group/{group}/permissions/{group_permission}/revision/{group_permission_revision}/revert",
+ *     "revision-delete" = "/group/{group}/permissions/{group_permission}/revision/{group_permission_revision}/delete",
  *   },
  *   revision_metadata_keys = {
  *     "revision_user" = "revision_user",
@@ -143,6 +155,9 @@ class GroupPermission extends EditorialContentEntityBase implements GroupPermiss
    *
    * @return \Drupal\group\Entity\GroupPermissiontInterface|null
    *   The GroupPermission entity of given group OR NULL if not existing.
+   *
+   * @deprecated This method will be removed in a future release (1.0.0), use
+   * \Drupal::service('group_permission.group_permissions_manager)->loadByGroup;
    */
   public static function loadByGroup(GroupInterface $group) {
     $storage = \Drupal::entityTypeManager()->getStorage('group_permission');
@@ -152,10 +167,37 @@ class GroupPermission extends EditorialContentEntityBase implements GroupPermiss
   /**
    * {@inheritdoc}
    */
+  public function preSaveRevision(EntityStorageInterface $storage, \stdClass $record) {
+    parent::preSaveRevision($storage, $record);
+
+    if (!$this->isNewRevision() && isset($this->original) && (!isset($record->revision_log) || $record->revision_log === '')) {
+      // If we are updating an existing node without adding a new revision, we
+      // need to make sure $entity->revision_log is reset whenever it is empty.
+      // Therefore, this code allows us to avoid clobbering an existing log
+      // entry with an empty one.
+      $record->revision_log = $this->original->revision_log->value;
+    }
+  }
+
+  /**
+   * {@inheritdoc}
+   */
   public function postSave(EntityStorageInterface $storage, $update = TRUE) {
     parent::postSave($storage, $update);
     // Invalidate cache explicitly.
     Cache::invalidateTags(['group_permissions']);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function urlRouteParameters($rel) {
+    $uri_route_parameters = parent::urlRouteParameters($rel);
+    $group = $this->getGroup();
+    if ($group) {
+      $uri_route_parameters['group'] = $group->id();
+    }
+    return $uri_route_parameters;
   }
 
 }

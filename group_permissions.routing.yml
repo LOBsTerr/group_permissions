@@ -1,4 +1,4 @@
-group_permissions.override_group_permissions:
+entity.group_permission.canonical:
   path: '/group/{group}/permissions'
   defaults:
     _form: '\Drupal\group_permissions\Form\GroupPermissionsForm'
@@ -10,4 +10,3 @@ group_permissions.override_group_permissions:
     parameters:
       group:
         type: 'entity:group'
-

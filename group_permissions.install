@@ -104,8 +104,8 @@ function group_permissions_update_8002(&$sandbox) {
 
   // Add the status field.
   $status = BaseFieldDefinition::create('boolean')
-    ->setLabel(t('Publishing status'))
-    ->setDescription(t('A boolean indicating the published state.'))
+    ->setLabel(new TranslatableMarkup('Publishing status'))
+    ->setDescription(new TranslatableMarkup('A boolean indicating the published state.'))
     ->setRevisionable(TRUE)
     ->setTranslatable(TRUE)
     ->setDefaultValue(TRUE)
@@ -142,46 +142,21 @@ function group_permissions_update_8002(&$sandbox) {
 }
 
 /**
- * Add created, changed, owner fields.
+ * Add links and handlers for revisions.
  */
-function group_permissions_post_update_add_content_fields(&$sandbox = NULL) {
+function group_permissions_update_8003(&$sandbox = NULL) {
   $entity_definition_update_manager = \Drupal::entityDefinitionUpdateManager();
 
-  $entity_type_id = 'group_permission';
-
-  $group_permission_type = $entity_definition_update_manager->getEntityType($entity_type_id);
-
-  // Add the 'published' entity key to the taxonomy_term entity type.
-  $keys = $group_permission_type->getKeys();
-  $keys['owner'] = 'uid';
-  $group_permission_type->set('entity_keys', $keys);
+  $group_permission_type = $entity_definition_update_manager->getEntityType('group_permission');
+  $group_permission_type->setFormClass('edit_revision', 'Drupal\group_permissions\Form\GroupPermissionRevisionEditForm');
+  $group_permission_type->setHandlerClass('route_provider', ['html' => 'Drupal\group_permissions\GroupPermissionHtmlRouteProvider']);
+  $group_permission_type->setHandlerClass('storage_schema', 'Drupal\group_permissions\GroupPermissionStorageSchema');
+  $group_permission_type->setLinkTemplate('canonical', '/group/{group}/permissions');
+  $group_permission_type->setLinkTemplate('delete-form', '/group/{group}/permissions/delete');
+  $group_permission_type->setLinkTemplate('version-history', '/group/{group}/permissions/revisions');
+  $group_permission_type->setLinkTemplate('revision', '/group/{group}/permissions/revision/{group_permission_revision}');
+  $group_permission_type->setLinkTemplate('revision-revert', '/group/{group}/permissions/{group_permission}/revision/{group_permission_revision}/revert');
+  $group_permission_type->setLinkTemplate('revision-delete', '/group/{group}/permissions/{group_permission}/revision/{group_permission_revision}/delete');
 
   $entity_definition_update_manager->updateEntityType($group_permission_type);
-
-  $created = BaseFieldDefinition::create('created')
-    ->setLabel(new TranslatableMarkup('Created on'))
-    ->setDescription(new TranslatableMarkup('The time that the group permissions were created.'))
-    ->setTranslatable(FALSE)
-    ->setRevisionable(FALSE);
-
-  $entity_definition_update_manager->installFieldStorageDefinition('created', $entity_type_id, $entity_type_id, $created);
-
-  $changed = BaseFieldDefinition::create('changed')
-    ->setLabel(new TranslatableMarkup('Changed on'))
-    ->setDescription(new TranslatableMarkup('The time that the group permissions were last edited.'))
-    ->setTranslatable(FALSE)
-    ->setRevisionable(FALSE);
-
-  $entity_definition_update_manager->installFieldStorageDefinition('changed', $entity_type_id, $entity_type_id, $changed);
-
-  $owner = BaseFieldDefinition::create('entity_reference')
-    ->setLabel(new TranslatableMarkup('Creator'))
-    ->setSetting('target_type', 'user')
-    ->setSetting('handler', 'default')
-    ->setTranslatable(FALSE)
-    ->setDefaultValueCallback('Drupal\group_permissions\Entity\GroupPermission\GroupPermission::getDefaultEntityOwner')
-    ->setDescription(new TranslatableMarkup('The username of the group permissions creator.'));
-
-  $entity_definition_update_manager->installFieldStorageDefinition($group_permission_type->getKey('owner'), $entity_type_id, $entity_type_id, $owner);
-
 }

@@ -3,5 +3,6 @@ type: module
 description: 'Group permissions module allows to override permissions per group'
 core_version_requirement: ^8.8 || ^9
 package: 'Group'
+
 dependencies:
-  - group
+  - group:group

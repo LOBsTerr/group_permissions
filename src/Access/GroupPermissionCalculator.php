@@ -132,7 +132,6 @@ class GroupPermissionCalculator extends GroupPermissionCalculatorBase {
     $calculated_permissions->addCacheableDependency($user);
 
     $group_permissions = $this->groupPermissionsManager->getAll();
-
     foreach ($group_permissions as $group_permission) {
       if (!empty($group_permission)) {
         $group = $group_permission->getGroup();

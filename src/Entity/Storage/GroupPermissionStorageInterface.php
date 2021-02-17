@@ -2,13 +2,12 @@
 
 namespace Drupal\group_permissions\Entity\Storage;
 
-use Drupal\Core\Entity\ContentEntityStorageInterface;
 use Drupal\group\Entity\GroupInterface;
 
 /**
  * Defines an interface for group content entity storage classes.
  */
-interface GroupPermissionStorageInterface extends ContentEntityStorageInterface {
+interface GroupPermissionStorageInterface {
 
   /**
    * Retrieves Group permission entity for a group.
@@ -20,5 +19,13 @@ interface GroupPermissionStorageInterface extends ContentEntityStorageInterface 
    *   A list of GroupPermission entity matching the criteria.
    */
   public function loadByGroup(GroupInterface $group);
+
+  /**
+   * Get all active group permissions.
+   *
+   * @return array
+   *   List of group permissions
+   */
+  public function getAllActive();
 
 }

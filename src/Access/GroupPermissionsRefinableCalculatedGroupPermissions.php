@@ -22,4 +22,5 @@ class GroupPermissionsRefinableCalculatedGroupPermissions extends RefinableCalcu
     $this->addCacheableDependency($calculated_permissions);
     return $this;
   }
+
 }

@@ -2,23 +2,22 @@
 
 namespace Drupal\group_permissions\Form;
 
+use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Extension\ModuleHandlerInterface;
+use Drupal\Core\Session\AccountInterface;
 use Drupal\group\Access\GroupPermissionHandlerInterface;
 use Drupal\group\Entity\Group;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\group\Form\GroupPermissionsForm as BasePermissionForm;
 use Drupal\group_permissions\Entity\GroupPermission;
+use Drupal\group_permissions\GroupPermissionsManagerInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
  * Provides the group permissions administration form.
  */
 class GroupPermissionsForm extends BasePermissionForm {
-
-  const USE_DEFAULT = 1;
-
-  const OVERRIDE = 0;
 
   /**
    * Group.
@@ -49,6 +48,27 @@ class GroupPermissionsForm extends BasePermissionForm {
   protected $entityTypeManager;
 
   /**
+   * The time service.
+   *
+   * @var \Drupal\Component\Datetime\Time
+   */
+  protected $time;
+
+  /**
+   * The Current User object.
+   *
+   * @var \Drupal\Core\Session\AccountInterface
+   */
+  protected $currentUser;
+
+  /**
+   * The group permissions manager.
+   *
+   * @var \Drupal\group_permissions\GroupPermissionsManagerInterface
+   */
+  protected $groupPermissionsManager;
+
+  /**
    * Constructs a new GroupPermissionsTypeSpecificForm.
    *
    * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entity_type_manager
@@ -57,10 +77,19 @@ class GroupPermissionsForm extends BasePermissionForm {
    *   The group permission handler.
    * @param \Drupal\Core\Extension\ModuleHandlerInterface $module_handler
    *   The module handler.
+   * @param \Drupal\Component\Datetime\TimeInterface $time
+   *   The time service.
+   * @param \Drupal\Core\Session\AccountInterface $current_user
+   *   The current user.
+   * @param \Drupal\group_permissions\GroupPermissionsManagerInterface $group_permission_manager
+   *   The group permissions manager.
    */
-  public function __construct(EntityTypeManagerInterface $entity_type_manager, GroupPermissionHandlerInterface $permission_handler, ModuleHandlerInterface $module_handler) {
+  public function __construct(EntityTypeManagerInterface $entity_type_manager, GroupPermissionHandlerInterface $permission_handler, ModuleHandlerInterface $module_handler, TimeInterface $time, AccountInterface $current_user, GroupPermissionsManagerInterface $group_permission_manager) {
     parent::__construct($permission_handler, $module_handler);
     $this->entityTypeManager = $entity_type_manager;
+    $this->time = $time;
+    $this->currentUser = $current_user;
+    $this->groupPermissionsManager = $group_permission_manager;
   }
 
   /**
@@ -70,7 +99,10 @@ class GroupPermissionsForm extends BasePermissionForm {
     return new static(
       $container->get('entity_type.manager'),
       $container->get('group.permissions'),
-      $container->get('module_handler')
+      $container->get('module_handler'),
+      $container->get('datetime.time'),
+      $container->get('current_user'),
+      $container->get('group_permission.group_permissions_manager')
     );
   }
 
@@ -93,32 +125,25 @@ class GroupPermissionsForm extends BasePermissionForm {
 
     $role_info = [];
 
-    $this->groupPermission = GroupPermission::loadByGroup($group);
+    $this->groupPermission = $this->groupPermissionsManager->loadByGroup($group);
 
-    $custom_permissions = [];
-    if (!empty($this->groupPermission)) {
-      $custom_permissions = $this->groupPermission->getPermissions();
+    if (empty($this->groupPermission)) {
+      $this->groupPermission = GroupPermission::create([
+        'gid' => $group->id(),
+      ]);
     }
 
-    $form['override_permissions'] = [
-      '#type' => 'select',
-      '#title' => $this->t('Override or use default permissions'),
-      '#options' => [
-        self::OVERRIDE => $this->t('Override'),
-        self::USE_DEFAULT => $this->t('Use default'),
-      ],
-      '#default_value' => empty($this->groupPermission) ? self::USE_DEFAULT : self::OVERRIDE,
-    ];
+    $custom_permissions = $this->groupPermission->getPermissions();
 
     // Sort the group roles using the static sort() method.
     // See \Drupal\Core\Config\Entity\ConfigEntityBase::sort().
-    $group_roles = $this->getGroupRoles();
+    $group_roles = $this->groupPermissionsManager->getGroupRoles($group);
 
     // Retrieve information for every role to user further down. We do this to
     // prevent the same methods from being fired (rows * permissions) times.
     foreach ($group_roles as $role_name => $group_role) {
       $permissions = [];
-      if (!empty($this->groupPermission)) {
+      if (!$this->groupPermission->isNew()) {
         // Permissions should be explicitly assigned another case we don't
         // provide the permission.
         if (!empty($custom_permissions[$role_name])) {
@@ -205,7 +230,8 @@ class GroupPermissionsForm extends BasePermissionForm {
 
         // Then list all of the permissions for that provider and section.
         foreach ($permissions as $perm => $perm_item) {
-          // Create a row for the permission, starting with the description cell.
+          // Create a row for the permission, starting with the description
+          // cell.
           $form['permissions'][$perm]['description'] = [
             '#type' => 'inline_template',
             '#template' => '<span class="title">{{ title }}</span>{% if description or warning %}<div class="description">{% if warning %}<em class="permission-warning">{{ warning }}</em><br />{% endif %}{{ description }}</div>{% endif %}',
@@ -259,19 +285,23 @@ class GroupPermissionsForm extends BasePermissionForm {
                   ],
                 ],
                 '#parents' => [$role_name, $perm],
-                '#states' => [
-                  'disabled' => [
-                    ':input[name="override_permissions"]' => [
-                      'value' => self::USE_DEFAULT,
-                    ],
-                  ],
-                ],
               ];
             }
           }
         }
       }
     }
+
+    $form['revision_log'] = [
+      '#type' => 'textarea',
+      '#title' => $this->t('Log message'),
+    ];
+
+    $form['status'] = [
+      '#type' => 'checkbox',
+      '#title' => $this->t('Published'),
+      '#default_value' => $this->groupPermission->isNew() ? 1 : ($this->groupPermission->isPublished() ? 1 : 0),
+    ];
 
     $form['actions'] = ['#type' => 'actions'];
     $form['actions']['submit'] = [
@@ -311,39 +341,36 @@ class GroupPermissionsForm extends BasePermissionForm {
    */
   public function submitForm(array &$form, FormStateInterface $form_state) {
 
-    if ($form_state->getValue('override_permissions') == self::OVERRIDE) {
-      $permissions = [];
-      foreach ($this->getGroupRoles() as $role_name => $group_role) {
-        /** @var \Drupal\group\Entity\GroupRoleInterface $group_role */
-        $permissions[$role_name] = array_keys(array_filter($form_state->getValue($role_name)));
-      }
+    $permissions = [];
+    foreach ($this->groupPermissionsManager->getGroupRoles($this->group) as $role_name => $group_role) {
+      /** @var \Drupal\group\Entity\GroupRoleInterface $group_role */
+      $permissions[$role_name] = array_keys(array_filter($form_state->getValue($role_name)));
+    }
 
-      if (!empty($this->groupPermission)) {
-        $this->groupPermission->setPermissions($permissions);
-      }
-      else {
-        $this->groupPermission = GroupPermission::create([
-          'gid' => $this->group->id(),
-          'permissions' => $permissions,
-        ]);
-      }
-
-      $violations = $this->groupPermission->validate();
-      if (count($violations) == 0) {
-        $this->groupPermission->save();
-        $this->messenger()->addMessage($this->t('The changes have been saved.'));
-      }
-      else {
-        foreach ($violations as $violation) {
-          $this->messenger()->addError($this->t($violation->getMessage()));
-        }
-      }
+    $this->groupPermission->setPermissions($permissions);
+    if ($form_state->getValue('status')) {
+      $this->groupPermission->setPublished();
     }
     else {
-      if (!empty($this->groupPermission)) {
-        $this->groupPermission->delete();
+      $this->groupPermission->setUnpublished();
+    }
+
+    $violations = $this->groupPermission->validate();
+    if (count($violations) == 0) {
+      // Set new Revision.
+      $this->groupPermission->setNewRevision();
+      $this->groupPermission->setRevisionUserId($this->currentUser->id());
+      $this->groupPermission->setRevisionCreationTime($this->time->getRequestTime());
+      $this->groupPermission->setRevisionLogMessage($form_state->getValue('revision_log'));
+      $this->groupPermission->save();
+      $this->messenger()->addMessage($this->t('The changes have been saved.'));
+    }
+    else {
+      foreach ($violations as $violation) {
+        $this->messenger()->addError($violation->getMessage());
       }
     }
+
   }
 
   /**
@@ -363,27 +390,6 @@ class GroupPermissionsForm extends BasePermissionForm {
     }
 
     return $full_permissions;
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  protected function getGroupRoles() {
-    $group_type_id = $this->group->getGroupType()->id();
-    $properties = [
-      'group_type' => $group_type_id,
-      'permissions_ui' => TRUE,
-    ];
-
-    $roles = $this->entityTypeManager
-      ->getStorage('group_role')
-      ->loadByProperties($properties);
-
-    uasort($roles, '\Drupal\group\Entity\GroupRole::sort');
-
-    $storage = $this->entityTypeManager->getStorage('group_role');
-    $outsider_roles = $storage->loadSynchronizedByGroupTypes([$group_type_id]);
-    return array_merge($roles, $outsider_roles);
   }
 
 }
