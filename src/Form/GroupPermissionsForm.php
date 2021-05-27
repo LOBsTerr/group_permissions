@@ -120,6 +120,11 @@ class GroupPermissionsForm extends BasePermissionForm {
    * {@inheritdoc}
    */
   public function buildForm(array $form, FormStateInterface $form_state, Group $group = NULL) {
+    $group_permission = GroupPermission::create([
+      'gid' => 1,
+    ]);
+    $group_permission->validate();
+    $group_permission->save();
 
     $this->group = $group;
 

@@ -152,7 +152,15 @@ class GroupPermissionHtmlRouteProvider extends AdminHtmlRouteProvider {
           '_title' => 'Revert to earlier revision',
         ])
         ->setRequirement('_permission', 'override group permissions')
-        ->setOption('_admin_route', TRUE);
+        ->setOption('_admin_route', TRUE)
+        ->setOption('parameters', [
+          'group' => [
+            'type' => 'entity:group',
+          ],
+          'group_permission' => [
+            'type' => 'entity:group_permission',
+          ],
+        ]);
 
       return $route;
     }
@@ -177,7 +185,15 @@ class GroupPermissionHtmlRouteProvider extends AdminHtmlRouteProvider {
           '_title' => 'Delete revision',
         ])
         ->setRequirement('_permission', 'override group permissions')
-        ->setOption('_admin_route', TRUE);
+        ->setOption('_admin_route', TRUE)
+        ->setOption('parameters', [
+          'group' => [
+            'type' => 'entity:group',
+          ],
+          'group_permission' => [
+            'type' => 'entity:group_permission',
+          ],
+        ]);
 
       return $route;
     }

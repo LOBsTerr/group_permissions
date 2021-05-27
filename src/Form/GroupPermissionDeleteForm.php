@@ -103,6 +103,7 @@ class GroupPermissionDeleteForm extends ConfirmFormBase {
     $group_title = $this->group_permission->getGroup()->label();
     $this->logger('group_permissions')->notice('group permissions for group %title revision %revision.', [
       '%title' => $group_title,
+      '%revision' => $this->group_permission->revision_log_message->value,
     ]);
     $this->messenger()->addMessage($this->t('Group permissions for group %title has been deleted.', [
       '%title' => $group_title,

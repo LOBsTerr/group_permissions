@@ -130,7 +130,7 @@ class GroupPermissionRevisionRevertForm extends ConfirmFormBase {
     $original_revision_timestamp = $this->revision->getRevisionCreationTime();
 
     $this->revision = $this->prepareRevertedRevision($this->revision, $form_state);
-    $this->revision->revision_log = $this->t('Copy of the revision from %date.', ['%date' => $this->dateFormatter->format($original_revision_timestamp)]);
+    $this->revision->revision_log_message = $this->t('Copy of the revision from %date.', ['%date' => $this->dateFormatter->format($original_revision_timestamp)]);
     $this->revision->setRevisionUserId($this->currentUser()->id());
     $this->revision->setRevisionCreationTime($this->time->getRequestTime());
     $this->revision->setChangedTime($this->time->getRequestTime());
@@ -139,13 +139,13 @@ class GroupPermissionRevisionRevertForm extends ConfirmFormBase {
     $this->revision->save();
 
     $this->logger('group_permissions')->notice('Group permission (%revision) %log %date has been reverted.', [
-      '%log' => $this->revision->revision_log,
+      '%log' => $this->revision->revision_log_message,
       '%date' => $original_revision_timestamp,
       '%revision' => $this->revision->getRevisionId(),
     ]);
     $this->messenger()
       ->addStatus($this->t('%log has been reverted to the revision from %revision-date.', [
-        '%log' => $this->revision->revision_log,
+        '%log' => $this->revision->revision_log_message,
         '%revision-date' => $this->dateFormatter->format($original_revision_timestamp),
       ]));
     $form_state->setRedirect(
