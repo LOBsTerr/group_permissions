@@ -12,7 +12,6 @@ use Drupal\Core\Render\Renderer;
 use Drupal\Core\Url;
 use Drupal\group\Access\GroupPermissionHandlerInterface;
 use Drupal\group\Entity\GroupInterface;
-use Drupal\group_permissions\Entity\GroupPermission;
 use Drupal\group_permissions\Entity\GroupPermissionInterface;
 use Drupal\group_permissions\Entity\Storage\GroupPermissionStorageInterface;
 use Drupal\group_permissions\GroupPermissionsManagerInterface;
@@ -72,7 +71,7 @@ class GroupPermissionsController extends ControllerBase implements ContainerInje
    *
    * @param \Drupal\group_permissions\Controller\DateFormatter $date_formatter
    *   Date formatter.
-   * @param \Drupal\group_permissions\Controller\Renderer $renderer
+   * @param \Drupal\Core\Render\Renderer $renderer
    *   Renderer.
    * @param \Drupal\group_permissions\Controller\FormBuilderInterface $form_builder
    *   Entity form builder.
@@ -255,7 +254,7 @@ class GroupPermissionsController extends ControllerBase implements ContainerInje
 
     return [
       '#type' => '#markup',
-      '#markup' => render($build),
+      '#markup' => $this->renderer->render($build),
     ];
   }
 
