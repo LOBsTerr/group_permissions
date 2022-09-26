@@ -22,7 +22,7 @@ function group_permissions_group_delete(GroupInterface $group) {
  */
 function group_permissions_menu_local_tasks_alter(&$data, $route_name) {
   $group = \Drupal::service('current_route_match')->getParameter('group');
-  if (empty($group)) {
+  if (!$group instanceof GroupInterface) {
     return;
   }
   $group_permission = \Drupal::service('group_permission.group_permissions_manager')->loadByGroup($group);
