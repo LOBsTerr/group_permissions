@@ -148,33 +148,16 @@ class GroupPermission extends EditorialContentEntityBase implements GroupPermiss
   }
 
   /**
-   * Retrieves Group permission entity for a group.
-   *
-   * @param \Drupal\group\Entity\GroupInterface $group
-   *   The group entity to load the group content entities for.
-   *
-   * @return \Drupal\group\Entity\GroupPermissiontInterface|null
-   *   The GroupPermission entity of given group OR NULL if not existing.
-   *
-   * @deprecated This method will be removed in a future release (1.0.0), use
-   * \Drupal::service('group_permission.group_permissions_manager)->loadByGroup;
-   */
-  public static function loadByGroup(GroupInterface $group) {
-    $storage = \Drupal::entityTypeManager()->getStorage('group_permission');
-    return $storage->loadByGroup($group);
-  }
-
-  /**
    * {@inheritdoc}
    */
   public function preSaveRevision(EntityStorageInterface $storage, \stdClass $record) {
     parent::preSaveRevision($storage, $record);
 
     if (!$this->isNewRevision() && isset($this->original) && (!isset($record->revision_log_message) || $record->revision_log_message === '')) {
-      // If we are updating an existing group permission without adding a new revision,
-      // we need to make sure $entity->revision_log_message is reset whenever it is empty.
-      // Therefore, this code allows us to avoid clobbering an existing log
-      // entry with an empty one.
+      // If we are updating an existing group permission without adding
+      // a new revision, we need to make sure $entity->revision_log_message is
+      // reset whenever it is empty. Therefore, this code allows us to avoid
+      // clobbering an existing log entry with an empty one.
       $record->revision_log_message = $this->original->revision_log_message->value;
     }
   }

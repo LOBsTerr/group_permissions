@@ -2,7 +2,6 @@
 
 namespace Drupal\group_permissions;
 
-use Drupal\Core\Session\AccountInterface;
 use Drupal\group\Entity\GroupInterface;
 
 /**
@@ -33,22 +32,6 @@ interface GroupPermissionsManagerInterface {
    *   Group permission.
    */
   public function getGroupPermission(GroupInterface $group);
-
-  /**
-   * Get outsider roles.
-   *
-   * @param \Drupal\group\Entity\GroupInterface $group
-   *   Group.
-   * @param \Drupal\Core\Session\AccountInterface $account
-   *   Current user.
-   *
-   * @return mixed
-   *   List of outsider roles.
-   *
-   * @throws \Drupal\Component\Plugin\Exception\InvalidPluginDefinitionException
-   * @throws \Drupal\Component\Plugin\Exception\PluginNotFoundException
-   */
-  public function getOutsiderRoles(GroupInterface $group, AccountInterface $account);
 
   /**
    * Get all group permissions objects.

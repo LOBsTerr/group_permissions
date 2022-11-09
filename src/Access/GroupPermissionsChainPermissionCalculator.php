@@ -3,31 +3,24 @@
 namespace Drupal\group_permissions\Access;
 
 use Drupal\Core\Cache\CacheableMetadata;
-use Drupal\group\Access\CalculatedGroupPermissions;
-use Drupal\group\Access\ChainGroupPermissionCalculator;
+use Drupal\Core\Session\AccountInterface;
+use Drupal\flexible_permissions\CalculatedPermissions;
+use Drupal\flexible_permissions\ChainPermissionCalculator;
+use Drupal\flexible_permissions\RefinableCalculatedPermissions;
+use Drupal\group\Access\SynchronizedGroupPermissionCalculator;
 
 /**
  * Collects group permissions for an account.
  */
-class GroupPermissionsChainGroupPermissionCalculator extends ChainGroupPermissionCalculator {
+class GroupPermissionsChainPermissionCalculator extends ChainPermissionCalculator {
 
   /**
-   * Performs the calculation of permissions with caching support.
-   *
-   * @param string[] $cache_keys
-   *   The cache keys to store the calculation with.
-   * @param string[] $persistent_cache_contexts
-   *   The cache contexts that are always used for this calculation.
-   * @param string $method
-   *   The method to invoke on each calculator.
-   * @param array $args
-   *   The arguments to pass to the calculator method.
-   *
-   * @return \Drupal\group\Access\CalculatedGroupPermissionsInterface
-   *   The calculated group permissions, potentially served from a cache.
+   * {@inheritdoc}
    */
-  protected function doCacheableCalculation(array $cache_keys, array $persistent_cache_contexts, $method, array $args = []) {
+  public function calculatePermissions(AccountInterface $account, $scope) {
+    $persistent_cache_contexts = $this->getPersistentCacheContexts($scope);
     $initial_cacheability = (new CacheableMetadata())->addCacheContexts($persistent_cache_contexts);
+    $cache_keys = ['flexible_permissions', $scope];
 
     // Whether to switch the user account during cache storage and retrieval.
     //
@@ -50,10 +43,10 @@ class GroupPermissionsChainGroupPermissionCalculator extends ChainGroupPermissio
     // VariationCache for accounts other than the current user.
     $switch_account = FALSE;
     foreach ($persistent_cache_contexts as $cache_context) {
-      list($cache_context_root) = explode('.', $cache_context, 2);
+      [$cache_context_root] = explode('.', $cache_context, 2);
       if ($cache_context_root === 'user') {
         $switch_account = TRUE;
-        $this->accountSwitcher->switchTo($args[0]);
+        $this->accountSwitcher->switchTo($account);
         break;
       }
     }
@@ -72,34 +65,44 @@ class GroupPermissionsChainGroupPermissionCalculator extends ChainGroupPermissio
     }
     // Otherwise build the permissions and store them in the persistent cache.
     else {
-      $calculated_permissions = new GroupPermissionsRefinableCalculatedGroupPermissions();
+      $calculated_permissions = new GroupPermissionsRefinableCalculatedPermissions();
       foreach ($this->getCalculators() as $calculator) {
-        $overwrite = $calculator instanceof GroupPermissionCalculator ? TRUE : FALSE;
-        $calculated_permissions = $calculated_permissions->merge(call_user_func_array([$calculator, $method], $args), $overwrite);
+        // @see https://www.drupal.org/project/group_permissions/issues/3270219.
+        $overwrite = $calculator instanceof IndividualGroupPermissionCalculator || $calculator instanceof SynchronizedGroupPermissionCalculator;
+        $calculated_permissions = $calculated_permissions->merge($calculator->calculatePermissions($account, $scope), $overwrite);
       }
 
-      // Apply a cache tag to easily flush the calculated group permissions.
-      $calculated_permissions->addCacheTags(['group_permissions']);
+      $calculated_permissions = new RefinableCalculatedPermissions();
+      foreach ($this->getCalculators() as $calculator) {
+        $calculated_permissions = $calculated_permissions->merge($calculator->calculatePermissions($account, $scope));
+      }
 
-      // Cache the permissions as an immutable value object.
-      $calculated_permissions = new CalculatedGroupPermissions($calculated_permissions);
+      // Apply a cache tag to easily flush the calculated permissions.
+      $calculated_permissions->addCacheTags(['flexible_permissions']);
     }
 
-    // The persistent cache contexts are only used internally and should never
-    // bubble up. We therefore only add them to the cacheable metadata provided
-    // to the VariationCache, but not the actual object we're storing.
     if (!$static_cache_hit) {
-      $final_cacheability = CacheableMetadata::createFromObject($calculated_permissions)->addCacheContexts($persistent_cache_contexts);
-      $this->static->set($cache_keys, $calculated_permissions, $final_cacheability, $initial_cacheability);
+      $cacheability = CacheableMetadata::createFromObject($calculated_permissions);
+
+      // First store the actual calculated permissions in the persistent cache,
+      // along with the final cache contexts after all calculations have run.
       if (!$persistent_cache_hit) {
-        $this->cache->set($cache_keys, $calculated_permissions, $final_cacheability, $initial_cacheability);
+        $this->cache->set($cache_keys, $calculated_permissions, $cacheability, $initial_cacheability);
       }
+
+      // Then convert the calculated permissions to an immutable value object
+      // and store it in the static cache so that we don't have to do the same
+      // conversion every time we call for the calculated permissions from a
+      // warm static cache.
+      $calculated_permissions = new CalculatedPermissions($calculated_permissions);
+      $this->static->set($cache_keys, $calculated_permissions, $cacheability, $initial_cacheability);
     }
 
     if ($switch_account) {
       $this->accountSwitcher->switchBack();
     }
 
+    // Return the permissions as an immutable value object.
     return $calculated_permissions;
   }
 

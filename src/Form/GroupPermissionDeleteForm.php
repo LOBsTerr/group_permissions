@@ -5,7 +5,6 @@ namespace Drupal\group_permissions\Form;
 use Drupal\Core\Form\ConfirmFormBase;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Url;
-use Drupal\group_permissions\Entity\GroupPermission;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
 
@@ -45,7 +44,7 @@ class GroupPermissionDeleteForm extends ConfirmFormBase {
   public static function create(ContainerInterface $container) {
     $instance = parent::create($container);
     $instance->groupPermissionStorage = $container->get('entity_type.manager')->getStorage('group_permission');
-    $instance->groupPermissionsManager = $container->get('group_permission.group_permissions_manager');
+    $instance->groupPermissionsManager = $container->get('group_permissions.group_permissions_manager');
     return $instance;
   }
 
@@ -61,7 +60,7 @@ class GroupPermissionDeleteForm extends ConfirmFormBase {
    */
   public function getQuestion() {
     return $this->t('Are you sure you want to delete custom group permissions for group %title?', [
-      '%title' => $this->group_permission->getGroup()->label(),
+      '%title' => $this->groupPermission->getGroup()->label(),
     ]);
   }
 
@@ -70,7 +69,7 @@ class GroupPermissionDeleteForm extends ConfirmFormBase {
    */
   public function getCancelUrl() {
     return new Url('entity.group_permission.canonical', [
-      'group' => $this->group_permission->getGroup()->id(),
+      'group' => $this->groupPermission->getGroup()->id(),
     ]);
   }
 
@@ -85,8 +84,8 @@ class GroupPermissionDeleteForm extends ConfirmFormBase {
    * {@inheritdoc}
    */
   public function buildForm(array $form, FormStateInterface $form_state, $group = NULL) {
-    $this->group_permission = $this->groupPermissionsManager->loadByGroup($group);
-    if (empty($this->group_permission)) {
+    $this->groupPermission = $this->groupPermissionsManager->loadByGroup($group);
+    if (empty($this->groupPermission)) {
       $this->messenger()->addError($this->t('Group permission does not exist.'));
       $form_state->setRedirect('<front>');
     }
@@ -98,18 +97,18 @@ class GroupPermissionDeleteForm extends ConfirmFormBase {
    * {@inheritdoc}
    */
   public function submitForm(array &$form, FormStateInterface $form_state) {
-    $this->groupPermissionStorage->delete([$this->group_permission]);
+    $this->groupPermissionStorage->delete([$this->groupPermission]);
 
-    $group_title = $this->group_permission->getGroup()->label();
+    $group_title = $this->groupPermission->getGroup()->label();
     $this->logger('group_permissions')->notice('group permissions for group %title revision %revision.', [
       '%title' => $group_title,
-      '%revision' => $this->group_permission->revision_log_message->value,
+      '%revision' => $this->groupPermission->revision_log_message->value,
     ]);
     $this->messenger()->addMessage($this->t('Group permissions for group %title has been deleted.', [
       '%title' => $group_title,
     ]));
     $form_state->setRedirect('entity.group.canonical', [
-      'group' => $this->group_permission->getGroup()->id(),
+      'group' => $this->groupPermission->getGroup()->id(),
     ]);
   }
 

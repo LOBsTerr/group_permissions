@@ -10,6 +10,7 @@ use Drupal\group\Access\GroupPermissionHandlerInterface;
 use Drupal\group\Entity\Group;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\group\Form\GroupPermissionsForm as BasePermissionForm;
+use Drupal\group\PermissionScopeInterface;
 use Drupal\group_permissions\Entity\GroupPermission;
 use Drupal\group_permissions\GroupPermissionsManagerInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -102,7 +103,7 @@ class GroupPermissionsForm extends BasePermissionForm {
       $container->get('module_handler'),
       $container->get('datetime.time'),
       $container->get('current_user'),
-      $container->get('group_permission.group_permissions_manager')
+      $container->get('group_permissions.group_permissions_manager')
     );
   }
 
@@ -120,9 +121,8 @@ class GroupPermissionsForm extends BasePermissionForm {
    * {@inheritdoc}
    */
   public function buildForm(array $form, FormStateInterface $form_state, Group $group = NULL) {
-    $this->group = $group;
 
-    $role_info = [];
+    $this->group = $group;
 
     $this->groupPermission = $this->groupPermissionsManager->loadByGroup($group);
 
@@ -134,13 +134,25 @@ class GroupPermissionsForm extends BasePermissionForm {
 
     $custom_permissions = $this->groupPermission->getPermissions();
 
+    // Cluster the roles by scope to make the UI easier to understand.
+    $role_info = [
+      PermissionScopeInterface::OUTSIDER_ID => [],
+      PermissionScopeInterface::INSIDER_ID => [],
+      PermissionScopeInterface::INDIVIDUAL_ID => [],
+    ];
+
     // Sort the group roles using the static sort() method.
     // See \Drupal\Core\Config\Entity\ConfigEntityBase::sort().
-    $group_roles = $this->groupPermissionsManager->getGroupRoles($group);
+    $group_roles = $this->getGroupRoles();
+    uasort($group_roles, '\Drupal\group\Entity\GroupRole::sort');
 
     // Retrieve information for every role to user further down. We do this to
     // prevent the same methods from being fired (rows * permissions) times.
     foreach ($group_roles as $role_name => $group_role) {
+      // Admin roles will not be overridden.
+      if ($group_role->isAdmin()) {
+        continue;
+      }
       $permissions = [];
       if (!$this->groupPermission->isNew()) {
         // Permissions should be explicitly assigned another case we don't
@@ -153,17 +165,14 @@ class GroupPermissionsForm extends BasePermissionForm {
         $permissions = $group_role->getPermissions();
       }
 
-      $role_label = $group_role->label();
-      if ($group_role->isOutsider() && !$group_role->inPermissionsUI()) {
-        $role_label .= ' (Outsider)';
-      }
-
-      $role_info[$role_name] = [
-        'label' => $role_label,
+      $role_info[$group_role->getScope()][$role_name] = [
+        'label' => $group_role->label(),
+        'global_role' => ($global_role = $group_role->getGlobalRole()) ? $global_role->label() : FALSE,
         'permissions' => $permissions,
         'is_anonymous' => $group_role->isAnonymous(),
         'is_outsider' => $group_role->isOutsider(),
         'is_member' => $group_role->isMember(),
+        'is_admin' => $group_role->isAdmin(),
       ];
     }
 
@@ -188,46 +197,50 @@ class GroupPermissionsForm extends BasePermissionForm {
     ];
 
     // Create a column with header for every group role.
-    foreach ($role_info as $info) {
-      $form['permissions']['#header'][] = [
-        'data' => $info['label'],
-        'class' => ['checkbox'],
-      ];
+    foreach ($role_info as $scope_id => $scope_info) {
+      foreach ($scope_info as $info) {
+        $label = $info['label'];
+        if ($info['global_role']) {
+          $icon = $scope_id === PermissionScopeInterface::OUTSIDER_ID ? '&#128274;' : '&#128273;';
+          $label .= '<br />(' . $icon . ' ' . $info['global_role'] . ')';
+        }
+
+        $form['permissions']['#header'][] = [
+          'data' => ['#markup' => $label],
+          'class' => ['checkbox'],
+        ];
+      }
     }
 
     // Render the permission as sections of rows.
     $hide_descriptions = system_admin_compact_mode();
-
     foreach ($this->getPermissions() as $provider => $sections) {
       // Print a full width row containing the provider name for each provider.
-      $form['permissions'][$provider] = [
+      $form['permissions']['module-' . $provider] = [
         [
           '#wrapper_attributes' => [
             'colspan' => count($group_roles) + 1,
             'class' => ['module'],
-            'id' => "module-$provider",
+            'id' => 'module-' . $provider,
           ],
           '#markup' => $this->moduleHandler->getName($provider),
         ],
       ];
 
-      foreach ($sections as $section => $permissions) {
-        // Create a clean section ID.
-        $section_id = $provider . '-' . preg_replace('/[^a-z0-9_]+/', '_', strtolower($section));
-
+      foreach ($sections as $section_id => $permissions) {
         // Start each section with a full width row containing the section name.
-        $form['permissions'][$section_id] = [
+        $form['permissions']['section-' . $section_id] = [
           [
             '#wrapper_attributes' => [
               'colspan' => count($group_roles) + 1,
               'class' => ['section'],
-              'id' => "section-$section_id",
+              'id' => 'section-' . $section_id,
             ],
-            '#markup' => $section,
+            '#markup' => reset($permissions)['section'],
           ],
         ];
 
-        // Then list all of the permissions for that provider and section.
+        // Then list all permissions for that provider and section.
         foreach ($permissions as $perm => $perm_item) {
           // Create a row for the permission, starting with the description
           // cell.
@@ -249,28 +262,32 @@ class GroupPermissionsForm extends BasePermissionForm {
           }
 
           // Finally build a checkbox cell for every group role.
-          foreach ($role_info as $role_name => $info) {
-            // Determine whether the permission is available for this role.
-            $na = $info['is_anonymous'] && !in_array('anonymous', $perm_item['allowed for']);
-            $na = $na || ($info['is_outsider'] && !in_array('outsider', $perm_item['allowed for']));
-            $na = $na || ($info['is_member'] && !in_array('member', $perm_item['allowed for']));
+          foreach ($role_info as $scope_info) {
+            foreach ($scope_info as $role_name => $info) {
+              $marker_text = FALSE;
 
-            // Show a red '-' if the permission is unavailable.
-            if ($na) {
+              // Show a red '-' if the permission is unavailable.
+              $na = $info['is_anonymous'] && !in_array('anonymous', $perm_item['allowed for']);
+              $na = $na || ($info['is_outsider'] && !in_array('outsider', $perm_item['allowed for']));
+              $na = $na || ($info['is_member'] && !in_array('member', $perm_item['allowed for']));
+              if ($na) {
+                $marker_text = '&#10060;';
+              }
+
+              // Show the special marker if necessary.
+              if ($marker_text) {
+                $form['permissions'][$perm][$role_name] = [
+                  '#title' => $info['label'] . ': ' . $perm_item['title'],
+                  '#title_display' => 'invisible',
+                  '#wrapper_attributes' => ['class' => ['checkbox']],
+                  '#markup' => $marker_text,
+                ];
+                continue;
+              }
+
+              // Show a checkbox if the permissions is available.
               $form['permissions'][$perm][$role_name] = [
-                '#title' => "{$info['label']}: {$perm_item['title']}",
-                '#title_display' => 'invisible',
-                '#wrapper_attributes' => [
-                  'class' => ['checkbox'],
-                  'style' => 'color: #ff0000;',
-                ],
-                '#markup' => '-',
-              ];
-            }
-            // Show a checkbox if the permissions is available.
-            else {
-              $form['permissions'][$perm][$role_name] = [
-                '#title' => "{$info['label']}: {$perm_item['title']}",
+                '#title' => $info['label'] . ': ' . $perm_item['title'],
                 '#title_display' => 'invisible',
                 '#wrapper_attributes' => [
                   'class' => ['checkbox'],
@@ -279,8 +296,8 @@ class GroupPermissionsForm extends BasePermissionForm {
                 '#default_value' => in_array($perm, $info['permissions']) ? 1 : 0,
                 '#attributes' => [
                   'class' => [
-                    "rid-$role_name",
-                    "js-rid-$role_name",
+                    'rid-' . $role_name,
+                    'js-rid-' . $role_name,
                   ],
                 ],
                 '#parents' => [$role_name, $perm],
@@ -309,8 +326,6 @@ class GroupPermissionsForm extends BasePermissionForm {
       '#button_type' => 'primary',
     ];
 
-    // @todo Do something like the global permissions page JS for 'member'.
-    // @todo See user/drupal.user.permissions for JS example.
     $form['#attached']['library'][] = 'group/permissions';
 
     return $form;
@@ -339,11 +354,13 @@ class GroupPermissionsForm extends BasePermissionForm {
    * {@inheritdoc}
    */
   public function submitForm(array &$form, FormStateInterface $form_state) {
-
     $permissions = [];
-    foreach ($this->groupPermissionsManager->getGroupRoles($this->group) as $role_name => $group_role) {
-      /** @var \Drupal\group\Entity\GroupRoleInterface $group_role */
-      $permissions[$role_name] = array_keys(array_filter($form_state->getValue($role_name)));
+    foreach ($this->getGroupRoles() as $role_name => $group_role) {
+      $role_form_value = $form_state->getValue($role_name);
+      if (!empty($role_form_value)) {
+        /** @var \Drupal\group\Entity\GroupRoleInterface $group_role */
+        $permissions[$role_name] = array_keys(array_filter($role_form_value));
+      }
     }
 
     $this->groupPermission->setPermissions($permissions);
@@ -375,20 +392,10 @@ class GroupPermissionsForm extends BasePermissionForm {
   /**
    * {@inheritdoc}
    */
-  protected function getPermissions() {
-    $full_permissions = parent::getPermissions();
-    // Only keep permissions for the current group.
-    foreach ($full_permissions as $provider => $sections) {
-      foreach ($sections as $section => $permissions) {
-        foreach ($permissions as $perm => $perm_item) {
-          if (!empty($perm_item['gid']) && $perm_item['gid'] != $this->group->id()) {
-            unset($full_permissions[$provider][$section][$perm]);
-          }
-        }
-      }
-    }
-
-    return $full_permissions;
+  protected function getGroupRoles() {
+    return $this->entityTypeManager
+      ->getStorage('group_role')
+      ->loadByProperties(['group_type' => $this->getGroupType()->id()]);
   }
 
 }

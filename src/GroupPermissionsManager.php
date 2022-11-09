@@ -4,10 +4,7 @@ namespace Drupal\group_permissions;
 
 use Drupal\Core\Cache\CacheBackendInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
-use Drupal\Core\Session\AccountInterface;
 use Drupal\group\Entity\GroupInterface;
-use Drupal\group\GroupRoleSynchronizerInterface;
-use Drupal\group_permissions\Entity\GroupPermission;
 
 /**
  * Service to handle custom group permissions.
@@ -29,13 +26,6 @@ class GroupPermissionsManager implements GroupPermissionsManagerInterface {
   protected $groupPermissions = [];
 
   /**
-   * The array of the outsider group roles.
-   *
-   * @var array
-   */
-  protected $outsiderRoles = [];
-
-  /**
    * The array of the group roles.
    *
    * @var array
@@ -48,13 +38,6 @@ class GroupPermissionsManager implements GroupPermissionsManagerInterface {
    * @var \Drupal\Core\Cache\CacheBackendInterface
    */
   protected $cacheBackend;
-
-  /**
-   * The group role synchronizer service.
-   *
-   * @var \Drupal\group\GroupRoleSynchronizerInterface
-   */
-  protected $groupRoleSynchronizer;
 
   /**
    * Group role storage.
@@ -73,9 +56,8 @@ class GroupPermissionsManager implements GroupPermissionsManagerInterface {
   /**
    * {@inheritdoc}
    */
-  public function __construct(CacheBackendInterface $cache_backend, EntityTypeManagerInterface $entity_type_manager, GroupRoleSynchronizerInterface $group_role_synchronizer) {
+  public function __construct(CacheBackendInterface $cache_backend, EntityTypeManagerInterface $entity_type_manager) {
     $this->cacheBackend = $cache_backend;
-    $this->groupRoleSynchronizer = $group_role_synchronizer;
     $this->groupRoleStorage = $entity_type_manager->getStorage('group_role');
     $this->groupPermissionStorage = $entity_type_manager->getStorage('group_permission');
   }
@@ -125,25 +107,6 @@ class GroupPermissionsManager implements GroupPermissionsManagerInterface {
   /**
    * {@inheritdoc}
    */
-  public function getOutsiderRoles(GroupInterface $group, AccountInterface $account) {
-    $group_type = $group->getGroupType();
-    $group_type_id = $group_type->id();
-    if (empty($this->outsiderRoles[$group_type_id])) {
-      $account_roles = $account->getRoles(TRUE);
-      foreach ($account_roles as $role) {
-        $advanced_outsider_role_id = $this->groupRoleSynchronizer->getGroupRoleId($group_type_id, $role);
-        $outsider_roles[] = $this->groupRoleStorage->load($advanced_outsider_role_id);
-      }
-      $outsider_roles[$group_type->getOutsiderRoleId()] = $group_type->getOutsiderRole();
-      $this->outsiderRoles[$group_type_id] = $outsider_roles;
-    }
-
-    return $this->outsiderRoles[$group_type_id];
-  }
-
-  /**
-   * {@inheritdoc}
-   */
   public function getAll() {
     return $this->groupPermissionStorage->getAllActive();
   }
@@ -152,6 +115,7 @@ class GroupPermissionsManager implements GroupPermissionsManagerInterface {
    * {@inheritdoc}
    */
   public function getGroupRoles(GroupInterface $group) {
+    // @todo update this logic
     if (empty($this->groupRoles[$group->id()])) {
       $group_type_id = $group->getGroupType()->id();
       $properties = [

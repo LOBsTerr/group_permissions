@@ -100,7 +100,7 @@ class GroupPermissionsController extends ControllerBase implements ContainerInje
       $container->get('renderer'),
       $container->get('form_builder'),
       $container->get('entity_type.manager')->getStorage('group_permission'),
-      $container->get('group_permission.group_permissions_manager'),
+      $container->get('group_permissions.group_permissions_manager'),
       $container->get('group.permissions')
     );
   }
@@ -127,7 +127,7 @@ class GroupPermissionsController extends ControllerBase implements ContainerInje
     $group_permission = $this->groupPermissionsManager->loadByGroup($group);
     $custom_permissions = $group_permission->getPermissions();
 
-    $revision = $this->entityTypeManager()->getStorage('group_permission')->loadRevision($group_permission_revision);
+    $revision = $this->groupPermissionStorage->loadRevision($group_permission_revision);
     $revision_custom_permissions = $revision->getPermissions();
 
     $group_roles = $this->groupPermissionsManager->getGroupRoles($group);
@@ -361,7 +361,10 @@ class GroupPermissionsController extends ControllerBase implements ContainerInje
           '#context' => [
             'date' => $link,
             'username' => $this->renderer->renderPlain($username),
-            'message' => ['#markup' => $revision->getRevisionLogMessage(), '#allowed_tags' => Xss::getHtmlTagList()],
+            'message' => [
+              '#markup' => $revision->getRevisionLogMessage(),
+              '#allowed_tags' => Xss::getHtmlTagList(),
+            ],
           ],
         ],
       ];
@@ -434,7 +437,7 @@ class GroupPermissionsController extends ControllerBase implements ContainerInje
    *   Link array.
    */
   private function getDeleteLink(array $url_parameters) {
-    return $this->getLinkArray($url_parameters, $this->t('Delete'), 'revision-delete', FALSE);
+    return $this->getLinkArray($url_parameters, $this->t('Delete'), 'revision-delete');
   }
 
   /**
