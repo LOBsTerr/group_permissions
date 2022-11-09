@@ -45,17 +45,6 @@ interface GroupPermissionsManagerInterface {
   public function getAll();
 
   /**
-   * Get group roles.
-   *
-   * @param \Drupal\group\Entity\GroupInterface $group
-   *   Group.
-   *
-   * @return array
-   *   Group roles.
-   */
-  public function getGroupRoles(GroupInterface $group);
-
-  /**
    * Retrieves Group permission entity for a group.
    *
    * @param \Drupal\group\Entity\GroupInterface $group

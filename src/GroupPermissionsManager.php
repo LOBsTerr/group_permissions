@@ -114,29 +114,6 @@ class GroupPermissionsManager implements GroupPermissionsManagerInterface {
   /**
    * {@inheritdoc}
    */
-  public function getGroupRoles(GroupInterface $group) {
-    // @todo update this logic
-    if (empty($this->groupRoles[$group->id()])) {
-      $group_type_id = $group->getGroupType()->id();
-      $properties = [
-        'group_type' => $group_type_id,
-        'permissions_ui' => TRUE,
-      ];
-
-      $roles = $this->groupRoleStorage->loadByProperties($properties);
-
-      uasort($roles, '\Drupal\group\Entity\GroupRole::sort');
-
-      $outsider_roles = $this->groupRoleStorage->loadSynchronizedByGroupTypes([$group_type_id]);
-      $this->groupRoles[$group->id()] = array_merge($roles, $outsider_roles);
-    }
-
-    return $this->groupRoles[$group->id()];
-  }
-
-  /**
-   * {@inheritdoc}
-   */
   public function loadByGroup(GroupInterface $group) {
     return $this->groupPermissionStorage->loadByGroup($group);
   }
