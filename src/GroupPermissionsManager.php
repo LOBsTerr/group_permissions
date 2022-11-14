@@ -26,13 +26,6 @@ class GroupPermissionsManager implements GroupPermissionsManagerInterface {
   protected $groupPermissions = [];
 
   /**
-   * The array of the group roles.
-   *
-   * @var array
-   */
-  protected $groupRoles = [];
-
-  /**
    * The cache backend to use.
    *
    * @var \Drupal\Core\Cache\CacheBackendInterface
@@ -54,11 +47,20 @@ class GroupPermissionsManager implements GroupPermissionsManagerInterface {
   protected $groupPermissionStorage;
 
   /**
+   * The entity type manager.
+   *
+   * @var \Drupal\Core\Entity\EntityTypeManagerInterface
+   */
+  protected $entityTypeManager;
+
+  /**
    * {@inheritdoc}
    */
   public function __construct(CacheBackendInterface $cache_backend, EntityTypeManagerInterface $entity_type_manager) {
     $this->cacheBackend = $cache_backend;
+    $this->entityTypeManager = $entity_type_manager;
     $this->groupRoleStorage = $entity_type_manager->getStorage('group_role');
+    $this->groupPermissionStorage = $entity_type_manager->getStorage('group_permission');
     $this->groupPermissionStorage = $entity_type_manager->getStorage('group_permission');
   }
 
@@ -116,6 +118,18 @@ class GroupPermissionsManager implements GroupPermissionsManagerInterface {
    */
   public function loadByGroup(GroupInterface $group) {
     return $this->groupPermissionStorage->loadByGroup($group);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getNonAdminRoles($group) {
+    return $this->entityTypeManager
+      ->getStorage('group_role')
+      ->loadByProperties([
+        'group_type' => $group->getGroupType()->id(),
+        'admin' => 0,
+      ]);
   }
 
 }

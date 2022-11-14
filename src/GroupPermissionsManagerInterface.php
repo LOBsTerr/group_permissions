@@ -55,4 +55,15 @@ interface GroupPermissionsManagerInterface {
    */
   public function loadByGroup(GroupInterface $group);
 
+  /**
+   * Retrieves group non admin permissions.
+   *
+   * @param \Drupal\group\Entity\GroupInterface $group
+   *   The group entity to load the group content entities for.
+   *
+   * @return \Drupal\group\Entity\GroupRoleInterface[]|null
+   *   List of non admin group roles.
+   */
+  public function getNonAdminRoles(GroupInterface $group);
+
 }

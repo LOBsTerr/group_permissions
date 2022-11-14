@@ -373,7 +373,7 @@ class GroupPermissionsForm extends BasePermissionForm {
 
     $violations = $this->groupPermission->validate();
     if (count($violations) == 0) {
-      // Set new Revision.
+      // Set a new Revision.
       $this->groupPermission->setNewRevision();
       $this->groupPermission->setRevisionUserId($this->currentUser->id());
       $this->groupPermission->setRevisionCreationTime($this->time->getRequestTime());
@@ -393,9 +393,7 @@ class GroupPermissionsForm extends BasePermissionForm {
    * {@inheritdoc}
    */
   protected function getGroupRoles() {
-    return $this->entityTypeManager
-      ->getStorage('group_role')
-      ->loadByProperties(['group_type' => $this->getGroupType()->id()]);
+    return $this->groupPermissionsManager->getNonAdminRoles($this->group);
   }
 
 }
