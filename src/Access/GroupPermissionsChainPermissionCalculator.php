@@ -6,8 +6,6 @@ use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\flexible_permissions\CalculatedPermissions;
 use Drupal\flexible_permissions\ChainPermissionCalculator;
-use Drupal\flexible_permissions\RefinableCalculatedPermissions;
-use Drupal\group\Access\SynchronizedGroupPermissionCalculator;
 
 /**
  * Collects group permissions for an account.
@@ -70,11 +68,6 @@ class GroupPermissionsChainPermissionCalculator extends ChainPermissionCalculato
         // @see https://www.drupal.org/project/group_permissions/issues/3270219.
         $overwrite = $calculator instanceof IndividualGroupPermissionCalculator || $calculator instanceof SynchronizedGroupPermissionCalculator;
         $calculated_permissions = $calculated_permissions->merge($calculator->calculatePermissions($account, $scope), $overwrite);
-      }
-
-      $calculated_permissions = new RefinableCalculatedPermissions();
-      foreach ($this->getCalculators() as $calculator) {
-        $calculated_permissions = $calculated_permissions->merge($calculator->calculatePermissions($account, $scope));
       }
 
       // Apply a cache tag to easily flush the calculated permissions.
