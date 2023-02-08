@@ -4,13 +4,11 @@ services:
     arguments: ['@cache.default', '@entity_type.manager']
     class: Drupal\group_permissions\GroupPermissionsManager
 
-  group_permissions.group_permission_chain_calculator:
-    class: Drupal\group_permissions\Access\GroupPermissionsChainPermissionCalculator
-    decorates: flexible_permissions.chain_calculator
+  group_permissions.checker:
+    class: Drupal\group_permissions\Access\GroupPermissionChecker
+    decorates: group_permission.checker
     decoration_priority: 1
-    arguments: ['@variation_cache.flexible_permissions', '@variation_cache.flexible_permissions_memory', '@cache.flexible_permissions_memory', '@account_switcher']
-    tags:
-      - { name: 'service_collector', call: 'addCalculator', tag: 'flexible_permission_calculator' }
+    arguments: [ '@group_permission.calculator', '@group.membership_loader', '@group_permissions.group_permissions_manager' ]
 
   # Flexible permissions calculators.
   group_permissions.individual_calculator:
