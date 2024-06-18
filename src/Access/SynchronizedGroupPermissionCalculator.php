@@ -70,12 +70,13 @@ class SynchronizedGroupPermissionCalculator extends PermissionCalculatorBase {
 
     if (!empty($group_roles)) {
       foreach ($group_permissions as $group_permission) {
+        $group_id = $group_permission->getGroup()->id();
         $custom_permissions = $group_permission->getPermissions();
         foreach ($group_roles as $group_role) {
           assert($group_role instanceof GroupRoleInterface);
           $item = new CalculatedPermissionsItem(
             $group_role->getScope(),
-            "group_permission:{$group_permission->getGroup()->id()}",
+            "group_permission:$group_id",
             $custom_permissions[$group_role->id()] ?? [],
             $group_role->isAdmin()
           );

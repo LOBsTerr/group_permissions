@@ -38,7 +38,7 @@ class GroupPermissionChecker extends GroupPermissionCheckerBase {
     GroupPermissionsManager $group_permissions_manager
   ) {
     parent::__construct($permission_calculator, $group_membership_loader);
-    $this->groupPermissionsManager = $group_membership_loader;
+    $this->groupPermissionsManager = $group_permissions_manager;
   }
 
   /**
