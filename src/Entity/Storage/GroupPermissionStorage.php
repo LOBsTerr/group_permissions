@@ -17,6 +17,9 @@ class GroupPermissionStorage extends SqlContentEntityStorage implements GroupPer
    * {@inheritdoc}
    */
   public function loadByGroup(GroupInterface $group) {
+    if ($group->isNew()) {
+      return NULL;
+    }
     $group_permissions = $this->loadByProperties(['gid' => $group->id()]);
     return !empty($group_permissions) ? reset($group_permissions) : NULL;
   }

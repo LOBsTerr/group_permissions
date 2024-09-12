@@ -60,7 +60,10 @@ class SynchronizedGroupPermissionCalculator extends PermissionCalculatorBase {
     // @todo Introduce config:group_role_list:scope:SCOPE cache tag.
     // If a new group role is introduced, we need to recalculate the permissions
     // for the provided scope.
-    $calculated_permissions->addCacheTags(['config:group_role_list']);
+    $calculated_permissions->addCacheTags([
+      'config:group_role_list',
+      'group_list'
+    ]);
 
     $roles = $account->getRoles();
     $group_roles = $this->entityTypeManager->getStorage('group_role')->loadByProperties([
@@ -68,22 +71,25 @@ class SynchronizedGroupPermissionCalculator extends PermissionCalculatorBase {
       'global_role' => $roles,
     ]);
 
-    if (!empty($group_roles)) {
-      foreach ($group_permissions as $group_permission) {
-        $group_id = $group_permission->getGroup()->id();
-        $custom_permissions = $group_permission->getPermissions();
-        foreach ($group_roles as $group_role) {
-          assert($group_role instanceof GroupRoleInterface);
-          $item = new CalculatedPermissionsItem(
-            $group_role->getScope(),
-            "group_permission:$group_id",
-            $custom_permissions[$group_role->id()] ?? [],
-            $group_role->isAdmin()
-          );
-          $calculated_permissions->addItem($item);
-          $calculated_permissions->addCacheableDependency($group_permission);
-          $calculated_permissions->addCacheableDependency($group_role);
-        }
+    if (empty($group_roles)) {
+      return $calculated_permissions;
+    }
+
+    foreach ($group_permissions as $group_permission) {
+      $group = $group_permission->getGroup();
+      $group_id = $group->id();
+      $custom_permissions = $group_permission->getPermissions();
+      foreach ($group_roles as $group_role) {
+        assert($group_role instanceof GroupRoleInterface);
+        $item = new CalculatedPermissionsItem(
+          $group_role->getScope(),
+          "group_permission:{$group->bundle()}:$group_id",
+          $custom_permissions[$group_role->id()] ?? [],
+          $group_role->isAdmin()
+        );
+        $calculated_permissions->addItem($item);
+        $calculated_permissions->addCacheableDependency($group_permission);
+        $calculated_permissions->addCacheableDependency($group_role);
       }
     }
 

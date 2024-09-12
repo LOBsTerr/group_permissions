@@ -71,8 +71,9 @@ class IndividualGroupPermissionCalculator extends PermissionCalculatorBase {
     $calculated_permissions->addCacheTags(['group_content_list:plugin:group_membership:entity:' . $account->id()]);
 
     foreach ($this->membershipLoader->loadByUser($account) as $group_membership) {
-      $group_id = $group_membership->getGroup()->id();
-      $group_permission = $this->groupPermissionsManager->loadByGroup($group_membership->getGroup());
+      $group = $group_membership->getGroup();
+      $group_id = $group->id();
+      $group_permission = $this->groupPermissionsManager->loadByGroup($group);
       if (empty($group_permission)) {
         continue;
       }
@@ -85,7 +86,7 @@ class IndividualGroupPermissionCalculator extends PermissionCalculatorBase {
       foreach ($group_membership->getRoles(FALSE) as $group_role) {
         $item = new CalculatedPermissionsItem(
           $group_role->getScope(),
-          "group_permission:$group_id",
+          "group_permission:{$group->bundle()}:$group_id",
           $custom_permissions[$group_role->id()] ?? [],
           $group_role->isAdmin()
         );

@@ -48,7 +48,7 @@ class GroupPermissionChecker extends GroupPermissionCheckerBase {
     $calculated_permissions = $this->groupPermissionCalculator->calculateFullPermissions($account);
     $group_permissions = $this->groupPermissionsManager->loadByGroup($group);
     if ($group_permissions) {
-      $identifier = "group_permission:{$group->id()}";
+      $identifier = "group_permission:{$group->bundle()}:{$group->id()}";
       // First check if anything gave the user individual access to the group.
       $item = $calculated_permissions->getItem(PermissionScopeInterface::INDIVIDUAL_ID, $identifier);
       if ($item && $item->hasPermission($permission)) {
