@@ -1,0 +1,9 @@
+name: 'Group permissions test views'
+description: 'Group permissions views to test access .'
+package: 'Testing'
+type: 'module'
+core_version_requirement: ^9.5 || ^10 || ^11
+dependencies:
+  - 'group:group'
+  - 'gnode:gnode'
+  - 'drupal:views'

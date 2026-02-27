@@ -49,7 +49,7 @@ class IndividualGroupPermissionCalculator extends PermissionCalculatorBase {
   public function __construct(
     EntityTypeManagerInterface $entity_type_manager,
     GroupMembershipLoaderInterface $membership_loader,
-    GroupPermissionsManagerInterface $group_permissions_manager
+    GroupPermissionsManagerInterface $group_permissions_manager,
   ) {
     $this->entityTypeManager = $entity_type_manager;
     $this->membershipLoader = $membership_loader;
@@ -68,11 +68,13 @@ class IndividualGroupPermissionCalculator extends PermissionCalculatorBase {
 
     // The member permissions need to be recalculated whenever the user is added
     // to or removed from a group.
-    $calculated_permissions->addCacheTags(['group_content_list:plugin:group_membership:entity:' . $account->id()]);
+    $calculated_permissions->addCacheTags([
+      'group_content_list:plugin:group_membership:entity:' . $account->id(),
+      'group_permission_list',
+    ]);
 
     foreach ($this->membershipLoader->loadByUser($account) as $group_membership) {
       $group = $group_membership->getGroup();
-      $group_id = $group->id();
       $group_permission = $this->groupPermissionsManager->loadByGroup($group);
       if (empty($group_permission)) {
         continue;
@@ -83,10 +85,11 @@ class IndividualGroupPermissionCalculator extends PermissionCalculatorBase {
       // If the member's roles change, so do the permissions.
       $calculated_permissions->addCacheableDependency($group_membership);
 
+      $identifier = "group_permission:{$group->bundle()}:{$group->id()}";
       foreach ($group_membership->getRoles(FALSE) as $group_role) {
         $item = new CalculatedPermissionsItem(
           $group_role->getScope(),
-          "group_permission:{$group->bundle()}:$group_id",
+          $identifier,
           $custom_permissions[$group_role->id()] ?? [],
           $group_role->isAdmin()
         );

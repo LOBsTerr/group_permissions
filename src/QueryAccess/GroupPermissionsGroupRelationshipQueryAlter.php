@@ -57,8 +57,6 @@ class GroupPermissionsGroupRelationshipQueryAlter extends GroupPermissionsPlugin
     $this->cacheableMetadata->addCacheContexts(['user.group_permissions']);
     $calculated_permissions = $this->permissionCalculator->calculateFullPermissions($this->currentUser);
 
-    $allowed_any_ids = $allowed_own_ids = [];
-    $not_allowed_any_ids = $not_allowed_own_ids = [];
     foreach ($installed_ids as $plugin_id) {
       $handler = $this->pluginManager->getPermissionProvider($plugin_id);
       $admin_permission = $handler->getAdminPermission();
@@ -66,20 +64,61 @@ class GroupPermissionsGroupRelationshipQueryAlter extends GroupPermissionsPlugin
       $own_permission = $handler->getPermission($operation, 'relationship', 'own');
 
       foreach ($calculated_permissions->getItems() as $item) {
-        if ($admin_permission !== FALSE && $item->hasPermission($admin_permission)) {
-          $allowed_any_ids[$item->getScope()][$plugin_id][] = $item->getIdentifier();
+        $scope = $item->getScope();
+        $identifier = $item->getIdentifier();
+        $is_group_permissions = str_starts_with($identifier, 'group_permission');
+
+        if ($admin_permission !== FALSE) {
+          $has_permission = $item->hasPermission($admin_permission);
+          if ($is_group_permissions) {
+            if ($has_permission) {
+              $this->groupPermissionsAllowedAnyIds[$scope][] = $identifier;
+            }
+            else {
+              $this->groupPermissionsNotAllowedAnyIds[$scope][] = $identifier;
+            }
+          }
+          elseif ($has_permission) {
+            $this->allowedAnyIds[$scope][$plugin_id][] = $identifier;
+          }
         }
-        elseif ($any_permission !== FALSE && $item->hasPermission($any_permission)) {
-          $allowed_any_ids[$item->getScope()][$plugin_id][] = $item->getIdentifier();
+        elseif ($any_permission !== FALSE) {
+          $has_permission = $item->hasPermission($any_permission);
+          if ($is_group_permissions) {
+            if ($has_permission) {
+              $this->groupPermissionsAllowedAnyIds[$scope][] = $identifier;
+            }
+            else {
+              $this->groupPermissionsNotAllowedAnyIds[$scope][] = $identifier;
+            }
+          }
+          elseif ($has_permission) {
+            $this->allowedAnyIds[$scope][$plugin_id][] = $identifier;
+          }
         }
         elseif ($own_permission !== FALSE && $item->hasPermission($own_permission)) {
-          $allowed_own_ids[$item->getScope()][$plugin_id][] = $item->getIdentifier();
+          $has_permission = $item->hasPermission($own_permission);
+          if ($is_group_permissions) {
+            if ($has_permission) {
+              $this->groupPermissionsAllowedOwnIds[$scope][] = $identifier;
+            }
+            else {
+              $this->groupPermissionsNotAllowedOwnIds[$scope][] = $identifier;
+            }
+          }
+          elseif ($has_permission) {
+            $this->allowedOwnIds[$scope][$plugin_id][] = $identifier;
+          }
         }
       }
     }
 
     // If no group type or group gave access, we deny access altogether.
-    if (empty($allowed_any_ids) && empty($allowed_own_ids)) {
+    if (empty($this->allowedAnyIds) &&
+      empty($this->allowedOwnIds) &&
+      empty($this->groupPermissionsAllowedAnyIds) &&
+      empty($this->groupPermissionsAllowedOwnIds)
+    ) {
       $this->query->alwaysFalse();
       return;
     }
@@ -88,22 +127,19 @@ class GroupPermissionsGroupRelationshipQueryAlter extends GroupPermissionsPlugin
     // in their dedicated section below. However, if we have both, we need to
     // add both sections to an OR group to avoid two contradicting access checks
     // to cancel each other out, leading to no results.
-    $condition_attacher = $this->query;
-    if (!empty($allowed_any_ids) && !empty($allowed_own_ids)) {
-      $condition_attacher = $this->ensureOrConjunction($this->query);
+    $condition_attacher = $this->ensureOrConjunction($this->query);
+
+    if (!empty($this->allowedAnyIds) || !empty($this->groupPermissionsAllowedAnyIds)) {
+      $this->addScopedConditions($this->allowedAnyIds, $condition_attacher, $this->groupPermissionsAllowedAnyIds, $this->groupPermissionsNotAllowedAnyIds);
     }
 
-    if (!empty($allowed_any_ids)) {
-      $this->addScopedConditions($allowed_any_ids, $condition_attacher, $not_allowed_any_ids);
-    }
-
-    if (!empty($allowed_own_ids)) {
+    if (!empty($this->allowedOwnIds) || !empty($this->groupPermissionsAllowedOwnIds)) {
       $this->cacheableMetadata->addCacheContexts(['user']);
       $data_table = $this->ensureDataTable();
 
       $condition_attacher->condition($owner_conditions = $this->query->andConditionGroup());
       $owner_conditions->condition("$data_table.uid", $this->currentUser->id());
-      $this->addScopedConditions($allowed_own_ids, $owner_conditions, $not_allowed_own_ids);
+      $this->addScopedConditions($this->allowedOwnIds, $owner_conditions, $this->groupPermissionsAllowedOwnIds, $this->groupPermissionsNotAllowedOwnIds);
     }
   }
 

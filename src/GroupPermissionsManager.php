@@ -5,6 +5,7 @@ namespace Drupal\group_permissions;
 use Drupal\Core\Cache\CacheBackendInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\group\Entity\GroupInterface;
+use PHPUnit\Util\Exception;
 
 /**
  * Service to handle custom group permissions.
@@ -60,7 +61,6 @@ class GroupPermissionsManager implements GroupPermissionsManagerInterface {
     $this->cacheBackend = $cache_backend;
     $this->entityTypeManager = $entity_type_manager;
     $this->groupRoleStorage = $entity_type_manager->getStorage('group_role');
-    $this->groupPermissionStorage = $entity_type_manager->getStorage('group_permission');
     $this->groupPermissionStorage = $entity_type_manager->getStorage('group_permission');
   }
 
@@ -130,6 +130,66 @@ class GroupPermissionsManager implements GroupPermissionsManagerInterface {
         'group_type' => $group->getGroupType()->id(),
         'admin' => 0,
       ]);
+  }
+
+  /**
+   * Revoke a permission.
+   *
+   * @param \Drupal\group\Entity\GroupInterface $group
+   *   Group.
+   * @param string $role_id
+   *   Group role id.
+   * @param string $permission
+   *   Permission.
+   */
+  public function revokePermission($group, $role_id, $permission) {
+    $group_permissions = $this->getGroupPermission($group);
+    if (empty($group_permissions)) {
+      throw new Exception('This group does not have group permissions.');
+    }
+
+    $custom_permissions = $group_permissions->getPermissions();
+    // Permission is not there.
+    if (!in_array($permission, $custom_permissions[$role_id] ?? [])) {
+      return;
+    }
+
+    $custom_permissions[$role_id] = array_diff($custom_permissions[$role_id], [$permission]);
+    $group_permissions->setPermissions($custom_permissions);
+    $violations = $group_permissions->validate();
+    if (count($violations) == 0) {
+      $group_permissions->save();
+    }
+  }
+
+  /**
+   * Grant a permission.
+   *
+   * @param \Drupal\group\Entity\GroupInterface $group
+   *   Group.
+   * @param string $role_id
+   *   Group role id.
+   * @param string $permission
+   *   Permission.
+   */
+  public function grantPermission($group, $role_id, $permission) {
+    $group_permissions = $this->getGroupPermission($group);
+    if (empty($group_permissions)) {
+      throw new Exception('This group does not have group permissions.');
+    }
+
+    // Permission is already there.
+    $custom_permissions = $group_permissions->getPermissions();
+    if (in_array($permission, $custom_permissions[$role_id] ?? [])) {
+      return;
+    }
+
+    $custom_permissions[$role_id][] = $permission;
+    $group_permissions->setPermissions($custom_permissions);
+    $violations = $group_permissions->validate();
+    if (count($violations) == 0) {
+      $group_permissions->save();
+    }
   }
 
 }

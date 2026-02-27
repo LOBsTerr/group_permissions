@@ -24,7 +24,7 @@ abstract class GroupPermissionsPluginBasedQueryAlterBase extends GroupPermission
   /**
    * {@inheritdoc}
    */
-  protected function addSynchronizedConditions(array $allowed_ids, ConditionInterface $scope_conditions, $scope, array $not_allowed_ids = []) {
+  protected function addSynchronizedConditions(array $allowed_ids, ConditionInterface $scope_conditions, $scope, array $group_permissions_allowed_ids = [], array $group_permissions_not_allowed_ids = []) {
     $data_table = $this->getPluginDataTable();
     $membership_alias = $this->ensureMembershipJoin();
 
@@ -34,15 +34,30 @@ abstract class GroupPermissionsPluginBasedQueryAlterBase extends GroupPermission
     $storage = $this->entityTypeManager->getStorage('group_content_type');
     assert($storage instanceof GroupRelationshipTypeStorageInterface);
 
-    $group_relationship_type_ids = [];
-    foreach ($allowed_ids as $plugin_id => $group_type_ids) {
-      foreach (array_unique($group_type_ids) as $group_type_id) {
-        $group_relationship_type_ids[] = $storage->getRelationshipTypeId($group_type_id, $plugin_id);
+    $scope_conditions->condition($sub_condition = $this->query->andConditionGroup());
+
+    if (!empty($allowed_ids) || !empty($group_permissions_allowed_ids)) {
+      $allowed_condition = $this->query->orConditionGroup();
+
+      if (!empty($allowed_ids)) {
+        $group_relationship_type_ids = [];
+        foreach ($allowed_ids as $plugin_id => $group_type_ids) {
+          foreach (array_unique($group_type_ids) as $group_type_id) {
+            $group_relationship_type_ids[] = $storage->getRelationshipTypeId($group_type_id, $plugin_id);
+          }
+        }
+        $allowed_condition->condition("$data_table.type", $group_relationship_type_ids, 'IN');
+      }
+
+      if (!empty($group_permissions_allowed_ids)) {
+        $allowed_condition->condition("$data_table.gid", $group_permissions_allowed_ids, 'IN');
+      }
+
+      if (!empty($group_permissions_not_allowed_ids)) {
+        $sub_condition->condition("$data_table.gid", $group_permissions_not_allowed_ids, 'NOT IN');
       }
     }
 
-    $scope_conditions->condition($sub_condition = $this->query->andConditionGroup());
-    $sub_condition->condition("$data_table.type", $group_relationship_type_ids, 'IN');
     if ($scope === PermissionScopeInterface::OUTSIDER_ID) {
       $sub_condition->isNull("$membership_alias.entity_id");
     }
@@ -54,7 +69,7 @@ abstract class GroupPermissionsPluginBasedQueryAlterBase extends GroupPermission
   /**
    * {@inheritdoc}
    */
-  protected function addIndividualConditions(array $allowed_ids, ConditionInterface $scope_conditions, array $not_allowed_ids = []) {
+  protected function addIndividualConditions(array $allowed_ids, ConditionInterface $scope_conditions, array $group_permissions_allowed_ids = [], array $group_permissions_not_allowed_ids = []) {
     $data_table = $this->getPluginDataTable();
 
     foreach ($allowed_ids as $plugin_id => $identifiers) {
@@ -63,25 +78,6 @@ abstract class GroupPermissionsPluginBasedQueryAlterBase extends GroupPermission
       $sub_condition->condition("$data_table.plugin_id", $plugin_id);
       $scope_conditions->condition($sub_condition);
     }
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  protected function processIds(array $ids): array {
-    $massaged_allowed_ids = [];
-    foreach ($ids as $plugin_id => $identifiers) {
-      foreach ($identifiers as $identifier) {
-        if (str_starts_with($identifier, 'group_permission')) {
-          // Extracts group type in case of synchronized scope and group id in
-          // case of individual scope.
-          [, $identifier] = explode(':', $identifier);
-        }
-        $massaged_allowed_ids[$plugin_id][] = $identifier;
-      }
-    }
-
-    return $massaged_allowed_ids;
   }
 
 }

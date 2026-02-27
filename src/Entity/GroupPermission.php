@@ -90,7 +90,7 @@ class GroupPermission extends EditorialContentEntityBase implements GroupPermiss
   /**
    * {@inheritdoc}
    */
-  public function setPermissions(array $permissions) {
+  public function setPermissions(array $permissions = []) {
     $this->permissions = $permissions;
   }
 
@@ -168,7 +168,10 @@ class GroupPermission extends EditorialContentEntityBase implements GroupPermiss
   public function postSave(EntityStorageInterface $storage, $update = TRUE) {
     parent::postSave($storage, $update);
     // Invalidate cache explicitly.
-    Cache::invalidateTags(['group_permissions']);
+    Cache::invalidateTags([
+      'group_permissions',
+      "custom_group_permissions:{$this->gid->target_id}",
+    ]);
   }
 
   /**

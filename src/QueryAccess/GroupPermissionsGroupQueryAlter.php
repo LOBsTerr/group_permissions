@@ -49,52 +49,74 @@ class GroupPermissionsGroupQueryAlter extends GroupPermissionsQueryAlterBase {
       $has_permission = $item->hasPermission($permission);
 
       if ($item->isAdmin()) {
-        $this->allowedIds[$scope][] = $identifier;
+        $this->allowedAnyIds[$scope][] = $identifier;
       }
       elseif ($operation !== 'view') {
 
-        if ($has_permission) {
-          $this->allowedIds[$scope][] = $identifier;
+        if ($is_group_permissions) {
+          if ($has_permission) {
+            $this->groupPermissionsAllowedAnyIds[$scope][] = $identifier;
+          }
+          else {
+            $this->groupPermissionsNotAllowedAnyIds[$scope][] = $identifier;
+          }
         }
-        else if ($is_group_permissions) {
-          $this->notAllowedIds[$scope][] = $identifier;
+        elseif ($has_permission) {
+          $this->allowedAnyIds[$scope][] = $identifier;
         }
 
       }
       else {
 
-        if ($has_permission) {
-          $this->allowedAnyByStatusIds[1][$scope][] = $identifier;
+        if ($is_group_permissions) {
+          if ($has_permission) {
+            $this->groupPermissionsAllowedAnyByStatusIds[1][$scope][] = $identifier;
+          }
+          else {
+            $this->groupPermissionsNotAllowedAnyByStatusIds[1][$scope][] = $identifier;
+          }
         }
-        else if ($is_group_permissions) {
-          $this->notAllowedAnyByStatusIds[1][$scope][] = $identifier;
+        else {
+          if ($has_permission) {
+            $this->allowedAnyByStatusIds[1][$scope][] = $identifier;
+          }
         }
 
         if ($view_any_unpublished) {
-
-          if ($has_permission) {
-            $this->allowedAnyByStatusIds[0][$scope][] = $identifier;
+          $has_permission_view_any_unpublished = $item->hasPermission($view_any_unpublished);
+          if ($is_group_permissions) {
+            if ($has_permission_view_any_unpublished) {
+              $this->groupPermissionsAllowedAnyByStatusIds[0][$scope][] = $identifier;
+            }
+            else {
+              $this->groupPermissionsNotAllowedAnyByStatusIds[0][$scope][] = $identifier;
+            }
           }
-          else if ($is_group_permissions) {
-            $this->notAllowedAnyByStatusIds[0][$scope][] = $identifier;
+          else {
+            if ($has_permission_view_any_unpublished) {
+              $this->allowedAnyByStatusIds[0][$scope][] = $identifier;
+            }
           }
-
         }
 
         if ($view_own_unpublished) {
-
-          if ($has_permission) {
+          $has_permission_view_own_unpublished = $item->hasPermission($view_own_unpublished);
+          if ($is_group_permissions) {
+            if ($has_permission_view_own_unpublished) {
+              $this->groupPermissionsAllowedOwnByStatusIds[0][$scope][] = $identifier;
+            }
+            else {
+              $this->groupPermissionsNotAllowedOwnByStatusIds[0][$scope][] = $identifier;
+            }
+          }
+          elseif ($has_permission_view_own_unpublished) {
             $this->allowedOwnByStatusIds[0][$scope][] = $identifier;
           }
-          else if ($is_group_permissions) {
-            $this->notAllowedOwnByStatusIds[0][$scope][] = $identifier;
-          }
-
         }
       }
     }
 
-    $has_regular_ids = !empty($this->allowedIds) || !empty($this->notAllowedIds);
+    $has_regular_ids = !empty($this->allowedAnyIds) || !empty($this->groupPermissionsAllowedAnyIds);
     $has_status_ids = FALSE;
 
     $statuses_to_check = [];
@@ -102,8 +124,8 @@ class GroupPermissionsGroupQueryAlter extends GroupPermissionsQueryAlterBase {
       if (
         !empty($this->allowedAnyByStatusIds[$status]) ||
         !empty($this->allowedOwnByStatusIds[$status]) ||
-        !empty($this->notAllowedAnyByStatusIds[$status]) ||
-        !empty($this->notAllowedOwnByStatusIds[$status])
+        !empty($this->groupPermissionsAllowedAnyByStatusIds[$status]) ||
+        !empty($this->groupPermissionsAllowedOwnByStatusIds[$status])
       ) {
         $has_status_ids = TRUE;
         $statuses_to_check[] = $status;
@@ -130,7 +152,7 @@ class GroupPermissionsGroupQueryAlter extends GroupPermissionsQueryAlterBase {
     }
 
     if ($has_regular_ids) {
-      $this->addScopedConditions($this->allowedIds ?? [], $condition_attacher, $this->notAllowedIds ?? []);
+      $this->addScopedConditions($this->allowedAnyIds, $condition_attacher, $this->groupPermissionsAllowedAnyIds, $this->groupPermissionsNotAllowedAnyIds);
     }
 
     if ($has_status_ids) {
@@ -146,15 +168,15 @@ class GroupPermissionsGroupQueryAlter extends GroupPermissionsQueryAlterBase {
         $status_conditions->condition("$data_table.status", $status);
         $status_conditions->condition($status_sub_conditions = $this->query->orConditionGroup());
 
-        if (!empty($this->allowedAnyByStatusIds[$status]) || !empty($this->notAllowedAnyByStatusIds[$status])) {
-          $this->addScopedConditions($this->allowedAnyByStatusIds[$status] ?? [], $status_sub_conditions, $this->notAllowedAnyByStatusIds[$status] ?? []);
+        if (!empty($this->allowedAnyByStatusIds[$status]) || !empty($this->groupPermissionsAllowedAnyByStatusIds[$status])) {
+          $this->addScopedConditions($this->allowedAnyByStatusIds[$status] ?? [], $status_sub_conditions, $this->groupPermissionsAllowedAnyByStatusIds[$status] ?? [], $this->groupPermissionsNotAllowedAnyByStatusIds[$status] ?? []);
         }
 
-        if (!empty($this->allowedOwnByStatusIds[$status]) || !empty($this->notAllowedOwnByStatusIds[$status])) {
+        if (!empty($this->allowedOwnByStatusIds[$status]) || !empty($this->groupPermissionsAllowedOwnByStatusIds[$status])) {
           $this->cacheableMetadata->addCacheContexts(['user']);
           $status_sub_conditions->condition($status_owner_conditions = $this->query->andConditionGroup());
           $status_owner_conditions->condition("$data_table.uid", $this->currentUser->id());
-          $this->addScopedConditions($this->allowedOwnByStatusIds[$status] ?? [], $status_owner_conditions, $this->notAllowedOwnByStatusIds[$status] ?? []);
+          $this->addScopedConditions($this->allowedOwnByStatusIds[$status] ?? [], $status_owner_conditions, $this->groupPermissionsAllowedOwnByStatusIds[$status] ?? [], $this->groupPermissionsNotAllowedOwnByStatusIds[$status] ?? []);
         }
       }
     }
@@ -197,20 +219,30 @@ class GroupPermissionsGroupQueryAlter extends GroupPermissionsQueryAlterBase {
   /**
    * {@inheritdoc}
    */
-  protected function addSynchronizedConditions(array $allowed_ids, ConditionInterface $scope_conditions, $scope, array $not_allowed_ids = []) {
-    $membership_alias = $this->ensureMembershipJoin();
-    $table_with_type = $this->getTableWithType();
-
+  protected function addSynchronizedConditions(array $allowed_ids, ConditionInterface $scope_conditions, $scope, array $group_permissions_allowed_ids = [], array $group_permissions_not_allowed_ids = []) {
     $sub_condition = $this->query->andConditionGroup();
 
-    if (!empty($allowed_ids)) {
-      $sub_condition->condition("$table_with_type.type", array_unique($allowed_ids), 'IN');
+    if (!empty($allowed_ids) || !empty($group_permissions_allowed_ids)) {
+      $allowed_condition = $this->query->orConditionGroup();
+      if (!empty($allowed_ids)) {
+        $table_with_type = $this->getTableWithType();
+        $allowed_condition->condition("$table_with_type.type", array_unique($allowed_ids), 'IN');
+      }
+
+      if (!empty($group_permissions_allowed_ids)) {
+        $base_table = $this->ensureBaseTable();
+        $allowed_condition->condition("$base_table.id", array_unique($group_permissions_allowed_ids), 'IN');
+      }
+
+      $sub_condition->condition($allowed_condition);
+
+      if (!empty($group_permissions_not_allowed_ids)) {
+        $base_table = $this->ensureBaseTable();
+        $sub_condition->condition("$base_table.id", array_unique($group_permissions_not_allowed_ids), 'NOT IN');
+      }
     }
 
-    if (!empty($not_allowed_ids)) {
-      $sub_condition->condition("$table_with_type.type", array_unique($not_allowed_ids), 'NOT IN');
-    }
-
+    $membership_alias = $this->ensureMembershipJoin();
     if ($scope === PermissionScopeInterface::OUTSIDER_ID) {
       $sub_condition->isNull("$membership_alias.entity_id");
     }
@@ -224,13 +256,17 @@ class GroupPermissionsGroupQueryAlter extends GroupPermissionsQueryAlterBase {
   /**
    * {@inheritdoc}
    */
-  protected function addIndividualConditions(array $allowed_ids, ConditionInterface $scope_conditions, array $not_allowed_ids = []) {
+  protected function addIndividualConditions(array $allowed_ids, ConditionInterface $scope_conditions, array $group_permissions_allowed_ids = [], array $group_permissions_not_allowed_ids = []) {
     $base_table = $this->ensureBaseTable();
     $sub_condition = $this->query->andConditionGroup();
     $sub_condition->condition("$base_table.id", array_unique($allowed_ids), 'IN');
 
-    if (!empty($not_allowed_ids)) {
-      $sub_condition->condition("$base_table.id", array_unique($not_allowed_ids), 'NOT IN');
+    if (!empty($group_permissions_allowed_ids)) {
+      $sub_condition->condition("$base_table.id", array_unique($group_permissions_allowed_ids), 'NOT IN');
+    }
+
+    if (!empty($group_permissions_not_allowed_ids)) {
+      $sub_condition->condition("$base_table.id", array_unique($group_permissions_not_allowed_ids), 'NOT IN');
     }
 
     $scope_conditions->condition($sub_condition);
@@ -285,22 +321,6 @@ class GroupPermissionsGroupQueryAlter extends GroupPermissionsQueryAlterBase {
    */
   protected function getMembershipJoinLeftField() {
     return 'id';
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  protected function processIds(array $ids = []): array {
-    $processed_ids = [];
-    foreach ($ids as $identifier) {
-      if (str_starts_with($identifier, 'group_permission')) {
-        // Extracts group type in case of synchronized scope and group id in
-        // case of individual scope.
-        [, $identifier] = explode(':', $identifier);
-      }
-      $processed_ids[] = $identifier;
-    }
-    return $processed_ids;
   }
 
 }

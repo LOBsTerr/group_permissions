@@ -101,11 +101,46 @@ abstract class GroupPermissionsQueryAlterBase implements ContainerInjectionInter
   protected $joinAliasMemberships = FALSE;
 
   /**
-   * Allowed Ids.
+   * Allowed Any Ids.
    *
    * @var array
    */
-  protected $allowedIds = [];
+  protected $allowedAnyIds = [];
+
+  /**
+   * Group permissions allowed any Ids.
+   *
+   * @var array
+   */
+  protected $groupPermissionsAllowedAnyIds = [];
+
+  /**
+   * Group permissions not allowed any Ids.
+   *
+   * @var array
+   */
+  protected $groupPermissionsNotAllowedAnyIds = [];
+
+  /**
+   * Allowed Own Ids.
+   *
+   * @var array
+   */
+  protected $allowedOwnIds = [];
+
+  /**
+   * Group permissions allowed own Ids.
+   *
+   * @var array
+   */
+  protected $groupPermissionsAllowedOwnIds = [];
+
+  /**
+   * Group permissions not allowed own Ids.
+   *
+   * @var array
+   */
+  protected $groupPermissionsNotAllowedOwnIds = [];
 
   /**
    * Allowed any by status Ids.
@@ -115,6 +150,20 @@ abstract class GroupPermissionsQueryAlterBase implements ContainerInjectionInter
   protected $allowedAnyByStatusIds = [];
 
   /**
+   * Group permissions allowed any by status Ids.
+   *
+   * @var array
+   */
+  protected $groupPermissionsAllowedAnyByStatusIds = [];
+
+  /**
+   * Not allowed any by status Ids.
+   *
+   * @var array
+   */
+  protected $groupPermissionsNotAllowedAnyByStatusIds = [];
+
+  /**
    * Allowed own by status Ids.
    *
    * @var array
@@ -122,25 +171,18 @@ abstract class GroupPermissionsQueryAlterBase implements ContainerInjectionInter
   protected $allowedOwnByStatusIds = [];
 
   /**
-   * Not allowed own by status Ids.
+   * Group permissions allowed own by status Ids.
    *
    * @var array
    */
-  protected $notAllowedIds = [];
-
-  /**
-   * Not allowed any by status Ids.
-   *
-   * @var array
-   */
-  protected $notAllowedAnyByStatusIds = [];
+  protected $groupPermissionsAllowedOwnByStatusIds = [];
 
   /**
    * Not allowed own by status Ids.
    *
    * @var array
    */
-  protected $notAllowedOwnByStatusIds = [];
+  protected $groupPermissionsNotAllowedOwnByStatusIds = [];
 
   /**
    * Constructs a new QueryAlterBase object.
@@ -209,20 +251,24 @@ abstract class GroupPermissionsQueryAlterBase implements ContainerInjectionInter
    *   are scope names and values are determined by the implementing class.
    * @param \Drupal\Core\Database\Query\ConditionInterface $parent_condition
    *   The parent condition to add the subconditions to.
+   * @param array $group_permissions_allowed_ids
+   *   Allowed ids by group permission.
+   * @param array $group_permissions_not_allowed_ids
+   *   Not allowed ids by group permission.
    */
-  protected function addScopedConditions(array $allowed_ids, ConditionInterface $parent_condition, array $not_allowed_ids = []) {
+  protected function addScopedConditions(array $allowed_ids, ConditionInterface $parent_condition, array $group_permissions_allowed_ids = [], array $group_permissions_not_allowed_ids = []) {
     $scope_conditions = $this->ensureOrConjunction($parent_condition);
 
     // Add the group types where synchronized access is granted.
     foreach (PermissionScopeInterface::SYNCHRONIZED_IDS as $scope) {
-      if (!empty($allowed_ids[$scope]) || !empty($not_allowed_ids[$scope])) {
-        $this->addSynchronizedConditions($this->processIds($allowed_ids[$scope] ?? []), $scope_conditions, $scope, $this->processIds($not_allowed_ids[$scope] ?? []));
+      if (!empty($allowed_ids[$scope]) || !empty($group_permissions_allowed_ids[$scope])) {
+        $this->addSynchronizedConditions($allowed_ids[$scope] ?? [], $scope_conditions, $scope, $this->processIds($group_permissions_allowed_ids[$scope] ?? []), $this->processIds($group_permissions_not_allowed_ids[$scope] ?? []));
       }
     }
 
     // Add the groups where individual access is granted.
-    if (!empty($allowed_ids[PermissionScopeInterface::INDIVIDUAL_ID]) || !empty($not_allowed_ids[PermissionScopeInterface::INDIVIDUAL_ID])) {
-      $this->addIndividualConditions($this->processIds($allowed_ids[PermissionScopeInterface::INDIVIDUAL_ID] ?? []), $scope_conditions, $this->processIds($not_allowed_ids[PermissionScopeInterface::INDIVIDUAL_ID] ?? []));
+    if (!empty($allowed_ids[PermissionScopeInterface::INDIVIDUAL_ID]) || !empty($group_permissions_allowed_ids[PermissionScopeInterface::INDIVIDUAL_ID])) {
+      $this->addIndividualConditions($allowed_ids[PermissionScopeInterface::INDIVIDUAL_ID] ?? [], $scope_conditions, $this->processIds($group_permissions_allowed_ids[PermissionScopeInterface::INDIVIDUAL_ID] ?? []), $this->processIds($group_permissions_not_allowed_ids[PermissionScopeInterface::INDIVIDUAL_ID] ?? []));
     }
   }
 
@@ -230,7 +276,7 @@ abstract class GroupPermissionsQueryAlterBase implements ContainerInjectionInter
    * Makes sure a ConditionInterface has the OR conjunction.
    *
    * @param \Drupal\Core\Database\Query\ConditionInterface $parent
-   *  The parent ConditionInterface to potentially add the OR group to.
+   *   The parent ConditionInterface to potentially add the OR group to.
    *
    * @return \Drupal\Core\Database\Query\ConditionInterface
    *   An OR condition group attached to the parent in case the parent did not
@@ -250,23 +296,31 @@ abstract class GroupPermissionsQueryAlterBase implements ContainerInjectionInter
    * Adds conditions for a synchronized scope.
    *
    * @param array $allowed_ids
-   *   The IDs to grant access to, as ddefined by the implementing class.
+   *   The IDs to grant access to, as defined by the implementing class.
    * @param \Drupal\Core\Database\Query\ConditionInterface $scope_conditions
-   *  The condition group to add the access checks to.
+   *   The condition group to add the access checks to.
    * @param string $scope
    *   The name of the synchronized scope, either 'outsider' or 'insider'.
+   * @param array $group_permissions_allowed_ids
+   *   Allowed ids by group permission.
+   * @param array $group_permissions_not_allowed_ids
+   *   Not allowed ids by group permission.
    */
-  abstract protected function addSynchronizedConditions(array $allowed_ids, ConditionInterface $scope_conditions, $scope, array $not_allowed_ids = []);
+  abstract protected function addSynchronizedConditions(array $allowed_ids, ConditionInterface $scope_conditions, $scope, array $group_permissions_allowed_ids = [], array $group_permissions_not_allowed_ids = []);
 
   /**
    * Adds conditions for the individual scope.
    *
    * @param array $allowed_ids
-   *   The IDs to grant access to, as ddefined by the implementing class.
+   *   The IDs to grant access to, as defined by the implementing class.
    * @param \Drupal\Core\Database\Query\ConditionInterface $scope_conditions
-   *  The condition group to add the access checks to.
+   *   The condition group to add the access checks to.
+   * @param array $group_permissions_allowed_ids
+   *   Allowed ids by group permission.
+   * @param array $group_permissions_not_allowed_ids
+   *   Not allowed ids by group permission.
    */
-  abstract protected function addIndividualConditions(array $allowed_ids, ConditionInterface $scope_conditions, array $not_allowed_ids = []);
+  abstract protected function addIndividualConditions(array $allowed_ids, ConditionInterface $scope_conditions, array $group_permissions_allowed_ids = [], array $group_permissions_not_allowed_ids = []);
 
   /**
    * Ensures the query has a base table.
@@ -411,11 +465,18 @@ abstract class GroupPermissionsQueryAlterBase implements ContainerInjectionInter
    *
    * @see \Drupal\group_permissions\Access\IndividualGroupPermissionCalculator
    * @see \Drupal\group_permissions\Access\SynchronizedGroupPermissionCalculator
-   *
-   * @todo This is a temp solution for making the group_permissions module to
-   *   work with group query alters. To be removed when https://www.drupal.org/project/group_permissions/issues/3327680
-   *   is fully fixed.
    */
-  abstract protected function processIds(array $ids): array;
+  protected function processIds(array $ids = []) : array {
+    $processed_ids = [];
+    foreach ($ids as $identifier) {
+      if (str_starts_with($identifier, 'group_permission')) {
+        // Extracts a group type in case of synchronized scope and group id in
+        // case of individual scope.
+        [, , $identifier] = explode(':', $identifier);
+      }
+      $processed_ids[] = $identifier;
+    }
+    return $processed_ids;
+  }
 
 }

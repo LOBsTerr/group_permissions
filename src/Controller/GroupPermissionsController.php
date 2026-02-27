@@ -88,7 +88,7 @@ class GroupPermissionsController extends ControllerBase implements ContainerInje
     FormBuilderInterface $form_builder,
     GroupPermissionStorageInterface $group_permission_storage,
     GroupPermissionsManagerInterface $group_permission_manager,
-    GroupPermissionHandlerInterface $permission_handler
+    GroupPermissionHandlerInterface $permission_handler,
   ) {
     $this->dateFormatter = $date_formatter;
     $this->renderer = $renderer;

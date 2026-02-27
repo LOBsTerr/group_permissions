@@ -120,7 +120,7 @@ class GroupPermissionsForm extends BasePermissionForm {
   /**
    * {@inheritdoc}
    */
-  public function buildForm(array $form, FormStateInterface $form_state, Group $group = NULL) {
+  public function buildForm(array $form, FormStateInterface $form_state, ?Group $group = NULL) {
 
     $this->group = $group;
 

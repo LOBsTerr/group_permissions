@@ -56,13 +56,6 @@ function group_permissions_module_implements_alter(&$implementations, $hook) {
     // Move hook to the end of the list.
     unset($implementations['group']);
   }
-
-
-
-//  unset($implementations['group']);
-//  if (isset($implementations['group'])) {
-//    var_dump($hook);
-//  }
 }
 
 /**
@@ -105,18 +98,6 @@ function group_permissions_query_entity_query_alter(AlterableInterface $query) {
       ->getInstanceFromDefinition($class_name)
       ->alter($query, $entity_type);
   }
-
-//  $myquery = $query;
-//  foreach ($myquery->getArguments() as $i => $argument) {
-//    $arguments[$i] = "'" . $argument . "'";
-//  }
-//  $arguments['"'] = '`';
-//  $arguments['{'] = '';
-//  $arguments['}'] = '';
-//  $arguments['['] = '`';
-//  $arguments[']'] = '`';
-//  $query_string = strtr ((string)$myquery, $arguments);
-//  var_dump($query_string);
 }
 
 /**

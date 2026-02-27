@@ -126,9 +126,6 @@ class GroupPermissionsEntityQueryAlter extends GroupPermissionsPluginBasedQueryA
     $owner_key = $this->entityType->getKey('owner');
     $published_key = $this->entityType->getKey('published');
 
-    $allowed_any_ids = $allowed_own_ids = $allowed_any_by_status_ids = $allowed_own_by_status_ids = [];
-    $not_allowed_any_ids = $not_allowed_own_ids = $not_allowed_any_by_status_ids = $not_allowed_own_by_status_ids = [];
-
     foreach ($plugin_ids_in_use as $plugin_id) {
       $handler = $this->pluginManager->getPermissionProvider($plugin_id);
 
@@ -147,48 +144,49 @@ class GroupPermissionsEntityQueryAlter extends GroupPermissionsPluginBasedQueryA
         $is_group_permissions = str_starts_with($identifier, 'group_permission');
 
         if ($admin_permission !== FALSE) {
+
+          $has_permission = $item->hasPermission($admin_permission);
           if ($is_group_permissions) {
-            if ($item->hasPermission($admin_permission)) {
-              $allowed_any_ids[$scope][$plugin_id][] = $identifier;
+            if ($has_permission) {
+              $this->groupPermissionsAllowedAnyIds[$scope][] = $identifier;
             }
             else {
-              $not_allowed_any_ids[$scope][$plugin_id][] = $identifier;
+              $this->groupPermissionsNotAllowedAnyIds[$scope][] = $identifier;
             }
           }
-          else {
-            if ($item->hasPermission($admin_permission)) {
-              $allowed_any_ids[$scope][$plugin_id][] = $identifier;
-            }
+          elseif ($has_permission) {
+            $this->allowedAnyIds[$scope][$plugin_id][] = $identifier;
           }
+
         }
         elseif (!$check_published) {
           if ($any_permission !== FALSE) {
+            $has_permission = $item->hasPermission($any_permission);
             if ($is_group_permissions) {
-              if ($item->hasPermission($any_permission)) {
-                $allowed_any_ids[$scope][$plugin_id][] = $identifier;
+              if ($has_permission) {
+                $this->groupPermissionsAllowedAnyIds[$scope][] = $identifier;
               }
               else {
-                $not_allowed_any_ids[$scope][$plugin_id][] = $identifier;
+                $this->groupPermissionsNotAllowedAnyIds[$scope][] = $identifier;
               }
             }
-            else {
-              if ($item->hasPermission($any_permission)) {
-                $allowed_any_ids[$scope][$plugin_id][] = $identifier;
-              }
+            elseif ($has_permission) {
+              $this->allowedAnyIds[$scope][$plugin_id][] = $identifier;
             }
           }
-          elseif ($own_permission !== FALSE) {
+
+          if ($own_permission !== FALSE) {
             if ($is_group_permissions) {
               if ($item->hasPermission($own_permission)) {
-                $allowed_own_ids[$scope][$plugin_id][] = $identifier;
+                $this->groupPermissionsAllowedOwnIds[$scope][] = $identifier;
               }
               else {
-                $not_allowed_own_ids[$scope][$plugin_id][] = $identifier;
+                $this->groupPermissionsNotAllowedOwnIds[$scope][] = $identifier;
               }
             }
             else {
               if ($item->hasPermission($own_permission)) {
-                $allowed_own_ids[$scope][$plugin_id][] = $identifier;
+                $this->allowedOwnIds[$scope][$plugin_id][] = $identifier;
               }
             }
           }
@@ -197,30 +195,31 @@ class GroupPermissionsEntityQueryAlter extends GroupPermissionsPluginBasedQueryA
           if ($any_permission !== FALSE) {
             if ($is_group_permissions) {
               if ($item->hasPermission($any_permission)) {
-                $allowed_any_by_status_ids[1][$scope][$plugin_id][] = $identifier;
+                $this->groupPermissionsAllowedAnyByStatusIds[1][$scope][] = $identifier;
               }
               else {
-                $not_allowed_any_by_status_ids[1][$scope][$plugin_id][] = $identifier;
+                $this->groupPermissionsNotAllowedAnyByStatusIds[1][$scope][] = $identifier;
               }
             }
             else {
               if ($item->hasPermission($any_permission)) {
-                $allowed_any_by_status_ids[1][$scope][$plugin_id][] = $identifier;
+                $this->allowedAnyByStatusIds[1][$scope][$plugin_id][] = $identifier;
               }
             }
           }
-          elseif ($own_permission !== FALSE) {
+
+          if ($own_permission !== FALSE) {
             if ($is_group_permissions) {
               if ($item->hasPermission($own_permission)) {
-                $allowed_own_by_status_ids[1][$scope][$plugin_id][] = $identifier;
+                $this->groupPermissionsAllowedOwnByStatusIds[1][$scope][] = $identifier;
               }
               else {
-                $not_allowed_own_by_status_ids[1][$scope][$plugin_id][] = $identifier;
+                $this->groupPermissionsNotAllowedOwnByStatusIds[1][$scope][] = $identifier;
               }
             }
             else {
               if ($item->hasPermission($any_permission)) {
-                $allowed_own_by_status_ids[1][$scope][$plugin_id][] = $identifier;
+                $this->allowedOwnByStatusIds[1][$scope][$plugin_id][] = $identifier;
               }
             }
           }
@@ -228,30 +227,31 @@ class GroupPermissionsEntityQueryAlter extends GroupPermissionsPluginBasedQueryA
           if ($any_unpublished_permission !== FALSE) {
             if ($is_group_permissions) {
               if ($item->hasPermission($any_unpublished_permission)) {
-                $allowed_any_by_status_ids[0][$scope][$plugin_id][] = $identifier;
+                $this->groupPermissionsAllowedAnyByStatusIds[0][$scope][] = $identifier;
               }
               else {
-                $not_allowed_any_by_status_ids[0][$scope][$plugin_id][] = $identifier;
+                $this->groupPermissionsNotAllowedAnyByStatusIds[0][$scope][] = $identifier;
               }
             }
             else {
               if ($item->hasPermission($any_unpublished_permission)) {
-                $allowed_any_by_status_ids[0][$scope][$plugin_id][] = $identifier;
+                $this->allowedAnyByStatusIds[0][$scope][$plugin_id][] = $identifier;
               }
             }
           }
-          elseif ($own_unpublished_permission !== FALSE) {
+
+          if ($own_unpublished_permission !== FALSE) {
             if ($is_group_permissions) {
               if ($item->hasPermission($own_unpublished_permission)) {
-                $allowed_own_by_status_ids[0][$scope][$plugin_id][] = $identifier;
+                $this->groupPermissionsAllowedOwnByStatusIds[0][$scope][] = $identifier;
               }
               else {
-                $not_allowed_own_by_status_ids[0][$scope][$plugin_id][] = $identifier;
+                $this->groupPermissionsNotAllowedOwnByStatusIds[0][$scope][] = $identifier;
               }
             }
             else {
               if ($item->hasPermission($own_unpublished_permission)) {
-                $allowed_own_by_status_ids[0][$scope][$plugin_id][] = $identifier;
+                $this->allowedOwnByStatusIds[0][$scope][$plugin_id][] = $identifier;
               }
             }
           }
@@ -259,13 +259,17 @@ class GroupPermissionsEntityQueryAlter extends GroupPermissionsPluginBasedQueryA
       }
     }
 
-    $has_regular_ids = !empty($allowed_any_ids);
-    $has_own_ids = !empty($allowed_own_ids);
+    $has_regular_ids = !empty($this->allowedAnyIds) || !empty($this->groupPermissionsAllowedAnyIds);
+    $has_own_ids = !empty($this->allowedOwnIds) || !empty($this->groupPermissionsAllowedOwnIds);
     $has_status_ids = FALSE;
 
     $statuses_to_check = [];
     foreach ([0, 1] as $status) {
-      if (!empty($allowed_any_by_status_ids[$status]) || !empty($allowed_own_by_status_ids[$status])) {
+      if (!empty($this->allowedAnyByStatusIds[$status]) ||
+        !empty($this->allowedOwnByStatusIds[$status]) ||
+        !empty($this->groupPermissionsAllowedAnyByStatusIds[$status]) ||
+        !empty($this->groupPermissionsAllowedOwnByStatusIds[$status])
+      ) {
         $has_status_ids = TRUE;
         $statuses_to_check[] = $status;
       }
@@ -292,14 +296,14 @@ class GroupPermissionsEntityQueryAlter extends GroupPermissionsPluginBasedQueryA
     }
 
     if ($has_regular_ids) {
-      $this->addScopedConditions($allowed_any_ids, $group_conditions, $not_allowed_any_ids);
+      $this->addScopedConditions($this->allowedAnyIds, $group_conditions, $this->groupPermissionsAllowedAnyIds, $this->groupPermissionsNotAllowedAnyIds);
     }
 
     if ($has_own_ids) {
       $this->cacheableMetadata->addCacheContexts(['user']);
       $group_conditions->condition($owner_conditions = $this->query->andConditionGroup());
       $owner_conditions->condition("$data_table.$owner_key", $this->currentUser->id());
-      $this->addScopedConditions($allowed_own_ids, $owner_conditions, $not_allowed_own_ids);
+      $this->addScopedConditions($this->allowedOwnIds ?? [], $owner_conditions, $this->groupPermissionsAllowedOwnIds ?? [], $this->groupPermissionsNotAllowedOwnIds ?? []);
     }
 
     if ($has_status_ids) {
@@ -308,20 +312,18 @@ class GroupPermissionsEntityQueryAlter extends GroupPermissionsPluginBasedQueryA
         $status_conditions->condition("$data_table.$published_key", $status);
         $status_conditions->condition($status_sub_conditions = $this->query->orConditionGroup());
 
-        if (!empty($allowed_any_by_status_ids[$status])) {
-          $this->addScopedConditions($allowed_any_by_status_ids[$status], $status_sub_conditions, $allowed_any_by_status_ids[$status]);
+        if (!empty($this->allowedAnyByStatusIds[$status]) || !empty($this->groupPermissionsAllowedAnyByStatusIds[$status])) {
+          $this->addScopedConditions($this->allowedAnyByStatusIds[$status] ?? [], $status_sub_conditions, $this->groupPermissionsAllowedAnyByStatusIds[$status] ?? [], $this->groupPermissionsNotAllowedAnyByStatusIds[$status] ?? []);
         }
 
-        if (!empty($allowed_own_by_status_ids[$status])) {
+        if (!empty($this->allowedOwnByStatusIds[$status]) || !empty($this->groupPermissionsAllowedOwnByStatusIds[$status])) {
           $this->cacheableMetadata->addCacheContexts(['user']);
           $status_sub_conditions->condition($status_owner_conditions = $this->query->andConditionGroup());
           $status_owner_conditions->condition("$data_table.$owner_key", $this->currentUser->id());
-          $this->addScopedConditions($allowed_own_by_status_ids[$status], $status_owner_conditions, $not_allowed_own_by_status_ids[$status]);
+          $this->addScopedConditions($this->allowedOwnByStatusIds[$status] ?? [], $status_owner_conditions, $this->groupPermissionsAllowedOwnByStatusIds[$status] ?? [], $this->groupPermissionsNotAllowedOwnByStatusIds[$status] ?? []);
         }
       }
     }
-
-    var_dump((string) $this->query);
   }
 
   /**
